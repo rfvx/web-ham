@@ -1100,14 +1100,18 @@
                 <button type="button" data-map-mode="pota" aria-pressed="false">POTA/QSO</button>
                 <button type="button" data-map-mode="ft8" aria-pressed="false">FT8</button>
               </div>
-              <div class="seg-control" id="map-decode-style" role="group" aria-label="FT8 decode style" hidden>
+              <div class="seg-control" id="map-decode-style" role="group" aria-label="Map marker style">
                 <button type="button" data-decode-style="pins" class="active" aria-pressed="true">Pins</button>
                 <button type="button" data-decode-style="grids" aria-pressed="false">Grids</button>
               </div>
               <button id="reset-map-btn" class="secondary" type="button">Reset Map</button>
+              <label class="map-toolbar-toggle" id="map-pota-toggle">
+                <input id="map-pota-spots" type="checkbox" checked />
+                <span>POTA spots</span>
+              </label>
             </div>
             <div id="qso-map" role="img" aria-label="QSO map and POTA spot map"></div>
-            <div class="spot-legend">
+            <div class="spot-legend" id="map-legend">
               <span><i class="legend-dot spot"></i> POTA spot</span>
               <span><i class="legend-dot qso"></i> Logged QSO</span>
             </div>

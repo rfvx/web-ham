@@ -2447,6 +2447,9 @@ button:not(.secondary):not(.wh-nav-btn):not(.wh-icon-btn):not(.wh-icon-tool):not
 .button-row button { min-width: 7.5rem; }
 .toolbar { justify-content: flex-start; flex-wrap: wrap; margin: .95rem 0 .85rem; }
 .toolbar input[type="search"] { min-width: 13rem; flex: 1; }
+.map-toolbar-toggle { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .9rem; cursor: pointer; }
+.map-toolbar-toggle[hidden] { display: none; }
+.map-toolbar-toggle input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); }
 
 .empty-state { padding: .82rem; margin-bottom: .58rem; border-radius: 8px; color: var(--muted); background: rgba(var(--wh-ink),.04); font-size: 13px; }
 
