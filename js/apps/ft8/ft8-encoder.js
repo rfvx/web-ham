@@ -6,7 +6,7 @@ export function createFt8Encoder(backend) {
   }
 
   return {
-    backend: "ft8play-compatible",
+    backend: "ft8ts",
     sampleRate: DEFAULT_SAMPLE_RATE,
     async encodeMessage(text, options = {}) {
       const normalizedText = String(text || "").trim().toUpperCase();

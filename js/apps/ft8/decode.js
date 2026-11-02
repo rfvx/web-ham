@@ -1,5 +1,5 @@
-// FT8 mini-app — decode pipeline (WASM decode dispatch, symbol/frame-sync
-// experimental decoder), auto-sequencing (WSJT-X-style QSO advance), and the
+// FT8 mini-app — decode pipeline (WSJT-X-port decode dispatch in a Worker,
+// symbol/frame-sync display), auto-sequencing (WSJT-X-style QSO advance), and the
 // FT8 protocol constants both depend on.
 //
 // Cross-file seams (circular import with ./index.js, safe — see that file's
@@ -114,7 +114,6 @@ export function renderDecoderCandidates() {
       (candidate, index) => `
         <div class="ft8-candidate">
           <strong>${escapeHtml(candidate.text || `Candidate ${index + 1}: ${candidate.hz.toFixed(1)} Hz`)}</strong>
-          <span>Approx. SNR ${candidate.snr.toFixed(1)} dB relative to local floor</span>
           <span>Power ${candidate.db.toFixed(1)} dBFS during slot ${candidate.slot}</span>
         </div>
       `
@@ -205,6 +204,15 @@ function estimateFt8SlotSync(frame, sampleRate) {
     baseToneHz: estimatedToneHz
   };
 }
+
+// Measure FT8 SNR for a decoded message, matching WSJT-X's definition:
+//   SNR = 10·log10(P_signal / P_noise) + 10·log10(ENBW / 2500 Hz)
+//
+// The estimator lives in ./snr.js, which mirrors WSJT-X's ft8b.f90 formula:
+// signal power at the 7 Costas sync-tone positions vs. the passband noise
+// floor (median per-bin power over 200–3000 Hz), converted to the WSJT-X
+// 2500 Hz reference bandwidth. Returns null when the tone frequency is
+// missing or zero (decoder gave us no frequency for this message).
 
 export function updateFrameCaptureUi() {
   if (!ft8State.ft8SampleRate || !ft8State.ft8SampleBuffer.length) {
@@ -325,21 +333,21 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
     if (stage === "Grid copied") {
       // They replied to our CQ with their call + grid → send our report
       // (reported at the SNR we actually copied them at).
-      applyFt8DecodeToForm(msg.text, slotMs, msg.db);
+      applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
       appendSerialLog(`[AutoSeq] ${dxCall} replied to CQ → queuing report`);
       selectFt8Message("report");
       return true;
     }
     if (stage === "Report copied") {
       // They sent us a plain signal report → send R+report
-      applyFt8DecodeToForm(msg.text, slotMs, msg.db);
+      applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
       appendSerialLog(`[AutoSeq] ${dxCall} sent report → queuing R+report`);
       selectFt8Message("r-report");
       return true;
     }
     if (stage === "R-report copied") {
       // They rogered our report → acknowledge with RR73 (WSJT-X initiator close).
-      applyFt8DecodeToForm(msg.text, slotMs, msg.db);
+      applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
       appendSerialLog(`[AutoSeq] ${dxCall} sent R+report → queuing RR73`);
       selectFt8Message("rrr");
       return true;
@@ -354,7 +362,7 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
       // 73 toward the watchdog (WSJT-X cease_auto_Tx_after_QSO). The selected 73
       // still transmits (and auto-logs) via the slot scheduler; parity is left
       // intact so it fires in the correct slot, and its dispatch disarms Enable Tx.
-      applyFt8DecodeToForm(msg.text, slotMs, msg.db);
+      applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
       appendSerialLog(`[AutoSeq] ${dxCall} confirmed (${stage.replace(" copied", "")}) → queuing final 73 and closing`);
       selectFt8Message("73");
       ft8State.ft8AutoSeq = false;
@@ -393,8 +401,8 @@ export async function runFt8Decode(isAuto = false) {
     return;
   }
 
-  // The ft8js decoder uses shared WASM result buffers, so decodes must not
-  // overlap (the early pass can still be running as the boundary arrives).
+  // A single decoder handles one frame at a time, so the early pass must not
+  // overlap the boundary pass.
   if (ft8State.ft8DecodeInFlight) {
     if (!isAuto) appendSerialLog("FT8 decoder busy — try again in a moment.");
     return;
@@ -405,8 +413,11 @@ export async function runFt8Decode(isAuto = false) {
     els.ft8DecoderStatus.textContent = "Decoding";
     const frame = ft8State.ft8SampleBuffer.slice(-Math.floor(ft8State.ft8SampleRate * 15));
     const resampled = resampleToFt8Rate(frame, ft8State.ft8SampleRate, 12000);
-    const decoded = await ft8State.ft8Decoder.decode(resampled);
     const slotMs = ft8State.ft8LastAutoDecodeAt || ft8Now();
+    const decoded = await ft8State.ft8Decoder.decode(resampled, {
+      slotMs: isAuto ? slotMs - 15000 : undefined,
+      depth: 3
+    });
     ft8State.ft8DecodedMessages = decoded;
     if (decoded.length) {
       // Annotate each decode once (stable across re-renders): is this a grid we
@@ -479,7 +490,10 @@ export async function runFt8EarlyDecode() {
   const signalSlot = Math.floor(ft8Now() / 15000) * 15000;
   try {
     const resampled = resampleToFt8Rate(frame, ft8State.ft8SampleRate, 12000);
-    const decoded = await ft8State.ft8Decoder.decode(resampled);
+    const decoded = await ft8State.ft8Decoder.decode(resampled, {
+      slotMs: signalSlot,
+      depth: 2
+    });
     if (!decoded.length) return;
     // slotMs = signalSlot + 15000 keeps the parity formula identical to the boundary pass.
     const advanced = advanceFt8AutoSeq(decoded, signalSlot + 15000, { directedOnly: true });

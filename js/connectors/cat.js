@@ -1483,7 +1483,7 @@ function setBridgeUrl(url) {
 // QSO so the field stops following the rig) — two independent modules
 // needing read+write on the same flag, so it moved to the one surface both
 // can already reach, same "shared + pure -> connector" reasoning
-// js/connectors/spots.js's potaFilter note documents.
+// js/connectors/spots.js's shared-filter note documents.
 let freqFollowRadio = true;
 
 function getFreqFollow() {

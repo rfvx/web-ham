@@ -1,14 +1,15 @@
-// Spots connector — the POTA activator feed and the PSKReporter "who heard me"
-// MQTT feed. Network and protocol only; every consumer renders off the events.
+// Spots connector — the POTA activator feed, the DX Summit cluster feed, and
+// the PSKReporter "who heard me" MQTT feed. Network and protocol only; every
+// consumer renders off the events.
 //
-// Events: "pota" (detail: { spots, force, error }), "psk" (detail: the live
-// reception-report Map), "log".
+// Events: "pota" (detail: { spots, force, error }), "dx" (same shape), "psk"
+// (detail: the live reception-report Map), "log".
 //
 // Constraints worth knowing before changing anything here:
 //
 // - The spot filter text and the band/mode filters live here rather than in the
-//   spots mini-app, because the map app renders the same filtered list and
-//   cannot import that app. Both call getFilteredPotaSpots().
+//   spots mini-app, because the map app renders the same filtered POTA list and
+//   cannot import that app. The Clusters app reads both filtered feeds.
 //
 // - Reception reports expire here (PSK_TTL_MS), not in whatever draws them. The
 //   map used to do it, which meant the Map only shrank while someone was looking
@@ -18,16 +19,21 @@
 //   app assigned, so if that app had not mounted the wait was skipped and the
 //   library was then reported missing.
 import { formatFrequency, inferBandFromFrequency } from "../utils.js";
+import { normalizeDxClusterSpot } from "../dxcluster.js";
 import { pskTopicForCall, parsePskSpot } from "../psk.js";
 import { mqttReady } from "../vendor.js";
 
 const POTA_SPOTS_URL = "https://api.pota.app/spot/activator";
+// DX Summit's public JSON API sends CORS headers, so the hosted app can poll it
+// directly without a proxy. It aggregates the regular DX cluster network and
+// includes country-centre coordinates for the spotted station.
+const DX_SUMMIT_SPOTS_URL = "https://dxsummit.fi/api/v1/spots?limit=100";
 // PSKReporter broker URLs to try in order (bare first, /mqtt fallback — the
 // path requirement is broker-config-dependent and unconfirmed for this broker).
 const PSK_URLS = ["wss://mqtt.pskreporter.info:1886", "wss://mqtt.pskreporter.info:1886/mqtt"];
 
-// and the data it produces stay together.
 let potaSpots = [];
+let dxSpots = [];
 let pskClient = null;
 let pskSpots = new Map();   // receiver call -> {spot, ts}
 let pskUrlIndex = 0;
@@ -46,12 +52,11 @@ function prunePskSpots(now = Date.now()) {
   }
 }
 
-// state.potaFilter (the spot-list search box text) and the
 // The spot-list search text and the band/mode filters live here rather than in
 // the spots mini-app, even though the controls are that app's UI: the map
-// renders the same filtered list and cannot import an app. The spots app calls
-// the setters; both consumers read getFilteredPotaSpots().
-let potaFilter = "";
+// renders the same filtered POTA list and cannot import an app. The spots app
+// calls the setters; both consumers read the filtered views.
+let spotFilter = "";
 
 // Band/mode filters for the Spots tab's band/mode selects (js/apps/spots/index.js).
 // Both hold a resolved concrete value ("20m", "FT8", ...) or "" for no filter —
@@ -90,6 +95,7 @@ export function normalizePotaSpot(rawSpot) {
 
   return {
     id: String(rawSpot.spotId || `${rawSpot.activator}-${rawSpot.reference}-${rawSpot.frequency}`),
+    kind: "pota",
     activator: String(rawSpot.activator).toUpperCase(),
     frequencyHz,
     // Deliberately NOT escaped: this value is also written to an <input>
@@ -109,6 +115,44 @@ export function normalizePotaSpot(rawSpot) {
     spotter: rawSpot.spotter || "",
     spotTime
   };
+}
+
+function matchesSpotFilters(spot) {
+  if (
+    spotFilter &&
+    ![
+      spot.activator,
+      spot.call,
+      spot.reference,
+      spot.parkName,
+      spot.locationDesc,
+      spot.spotter,
+      spot.mode,
+      spot.comments,
+      spot.source
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(spotFilter)
+  ) {
+    return false;
+  }
+
+  if (bandFilter && inferBandFromFrequency(spot.frequencyHz) !== bandFilter) {
+    return false;
+  }
+
+  if (modeFilter && spot.mode.toUpperCase() !== modeFilter.toUpperCase()) {
+    return false;
+  }
+
+  return true;
+}
+
+function newestFirst(a, b) {
+  const aTime = a.spotTime ? a.spotTime.getTime() : 0;
+  const bTime = b.spotTime ? b.spotTime.getTime() : 0;
+  return bTime - aTime;
 }
 
 export const spots = Object.assign(new EventTarget(), {
@@ -131,46 +175,57 @@ export const spots = Object.assign(new EventTarget(), {
     }
   },
 
+  // Fetches the DX Summit cluster feed and reports it on the "dx" event. On a
+  // refresh failure the last good list stays visible: a transient API error
+  // should not blank the feed, unlike POTA where an empty response is normal.
+  async fetchDxSpots(force = false) {
+    try {
+      const response = await fetch(DX_SUMMIT_SPOTS_URL, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`DX Summit API returned ${response.status}`);
+      }
+
+      const payload = await response.json();
+      dxSpots = Array.isArray(payload)
+        ? payload.map(normalizeDxClusterSpot).filter(Boolean)
+        : [];
+      spots.dispatchEvent(new CustomEvent("dx", { detail: { spots: dxSpots, force, error: null } }));
+    } catch (error) {
+      spots.dispatchEvent(new CustomEvent("dx", { detail: { spots: dxSpots, force, error } }));
+    }
+  },
+
   getPotaSpots() {
     return potaSpots;
   },
 
-  // `potaSpots`, `state.potaFilter` -> `potaFilter`). See the potaFilter
-  // header note above for why this lives on the connector.
-  getFilteredPotaSpots() {
-    const filter = potaFilter;
-    const now = Date.now();
-
-    return [...potaSpots]
-      .filter((spot) => spot.expireMinutes > 0)
-      .filter((spot) => {
-        if (!filter) {
-          return true;
-        }
-
-        return [
-          spot.activator,
-          spot.reference,
-          spot.parkName,
-          spot.locationDesc,
-          spot.mode,
-          spot.comments
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(filter);
-      })
-      .filter((spot) => !bandFilter || inferBandFromFrequency(spot.frequencyHz) === bandFilter)
-      .filter((spot) => !modeFilter || spot.mode.toUpperCase() === modeFilter.toUpperCase())
-      .sort((a, b) => {
-        const aTime = a.spotTime ? a.spotTime.getTime() : now;
-        const bTime = b.spotTime ? b.spotTime.getTime() : now;
-        return bTime - aTime;
-      });
+  getDxSpots() {
+    return dxSpots;
   },
 
-  setPotaFilter(text) {
-    potaFilter = text || "";
+  // `spotFilter` (the shared search text) applies to both feeds. See the
+  // header note above for why filtering lives on the connector.
+  getFilteredPotaSpots() {
+    return [...potaSpots]
+      .filter((spot) => spot.expireMinutes > 0)
+      .filter(matchesSpotFilters)
+      .sort(newestFirst);
+  },
+
+  getFilteredDxSpots() {
+    return [...dxSpots].filter(matchesSpotFilters).sort(newestFirst);
+  },
+
+  getSpotById(id) {
+    return (
+      potaSpots.find((spot) => spot.id === id) ||
+      dxSpots.find((spot) => spot.id === id) ||
+      null
+    );
+  },
+
+  setSpotFilter(text) {
+    spotFilter = text || "";
   },
 
   setBandFilter(band) {

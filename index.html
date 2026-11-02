@@ -1031,12 +1031,14 @@
           <header class="wh-cluster-header">
             <h1 class="wh-cluster-title">Global DX Cluster Feed</h1>
             <div class="wh-cluster-header-tools">
+              <span class="wh-auto-refresh" id="wh-pota-auto-label">Auto-refresh: 60s</span>
+              <span class="badge muted" id="pota-status" aria-live="polite">Loading spots</span>
               <label class="wh-search-field wh-cluster-search">
                 <svg class="wh-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <circle cx="11" cy="11" r="7" />
                   <path d="M20 20l-4-4" />
                 </svg>
-                <input id="pota-filter" type="search" placeholder="Search Callsign..." />
+                <input id="pota-filter" type="search" placeholder="Search call, country, or comment..." />
               </label>
               <button id="refresh-pota-btn" class="wh-icon-tool" type="button" aria-label="Refresh spots" title="Refresh">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -1048,6 +1050,11 @@
           <section class="console-card wh-cluster-card">
             <div class="wh-cluster-filter-row">
               <div class="wh-cluster-pills">
+                <div class="seg-control" id="spots-source-filter" role="group" aria-label="Spot source">
+                  <button type="button" data-spot-source="all" class="active" aria-pressed="true">Both</button>
+                  <button type="button" data-spot-source="pota" aria-pressed="false">POTA</button>
+                  <button type="button" data-spot-source="dx" aria-pressed="false">DX</button>
+                </div>
                 <select id="spots-band-filter" class="wh-filter-select" aria-label="Filter spots by band">
                   <option value="">All Bands</option>
                   <option value="radio">Radio (current band)</option>
@@ -1076,14 +1083,12 @@
                   <option value="FM">FM</option>
                 </select>
               </div>
-              <span class="wh-auto-refresh" id="wh-pota-auto-label">Auto-refresh: 60s</span>
-              <span class="badge muted" id="pota-status">Loading Spots</span>
             </div>
             <div class="spot-legend">
               <span><i class="legend-dot spot"></i> Tune and prefill from spot list</span>
             </div>
             <div class="spot-list" id="pota-spot-list">
-              <div class="empty-state">POTA spots are loading.</div>
+              <div class="empty-state">POTA and DX cluster spots are loading.</div>
             </div>
           </section>
         </section>
@@ -1100,15 +1105,15 @@
                 <button type="button" data-map-mode="pota" aria-pressed="false">POTA/QSO</button>
                 <button type="button" data-map-mode="ft8" aria-pressed="false">FT8</button>
               </div>
+              <label class="map-toolbar-toggle" id="map-pota-toggle">
+                <input id="map-pota-spots" type="checkbox" checked />
+                <span>Show POTA Spots</span>
+              </label>
               <div class="seg-control" id="map-decode-style" role="group" aria-label="Map marker style">
                 <button type="button" data-decode-style="pins" class="active" aria-pressed="true">Pins</button>
                 <button type="button" data-decode-style="grids" aria-pressed="false">Grids</button>
               </div>
               <button id="reset-map-btn" class="secondary" type="button">Reset Map</button>
-              <label class="map-toolbar-toggle" id="map-pota-toggle">
-                <input id="map-pota-spots" type="checkbox" checked />
-                <span>POTA spots</span>
-              </label>
             </div>
             <div id="qso-map" role="img" aria-label="QSO map and POTA spot map"></div>
             <div class="spot-legend" id="map-legend">

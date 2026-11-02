@@ -140,13 +140,15 @@ node test-grid.mjs        # Maidenhead / distance / bearing
   open SmartCAT TCP ports directly without a local bridge. SmartSDR supports
   both Flex `ZZ...` commands and a subset of Kenwood TS-2000 CAT, so this
   profile uses SmartCAT-friendly ASCII for frequency, mode, and PTT.
-- FT8 decode and encode both run through a vendored local `ft8js` WASM bundle,
-  so no CDN fetch happens at runtime.
+- FT8 decode and encode both run through a vendored local `ft8ts` bundle (a
+  GPL-3.0 TypeScript port of WSJT-X's FT8 decoder), so no CDN fetch happens at
+  runtime. Decoding runs in a Web Worker.
 - The map's base tiles come from OpenStreetMap and do require connectivity.
 
 ## License
 
-[MIT](LICENSE)
+[GPL-3.0](LICENSE)
 
-The vendored bundles under `vendor/` (`ft8js`, `mqtt`) are third-party code
-under their own upstream licenses, not covered by the above.
+The vendored bundles under `vendor/` (`ft8ts`, `mqtt`) are third-party code
+under their own upstream licenses. `ft8ts` is GPL-3.0; its source and license
+are included under `vendor/ft8ts/`.

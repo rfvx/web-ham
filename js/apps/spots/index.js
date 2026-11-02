@@ -1,12 +1,12 @@
-// Spots mini-app — the POTA activator spot list, its filters, and the click-to-
-// tune action.
+// Spots mini-app — the combined POTA activator and DX Summit cluster spot list,
+// its filters, and the click-to-tune action.
 //
 // Constraints worth knowing before changing anything here:
 //
 // - The filter text and the band/mode selections live on the spots CONNECTOR,
 //   not here, because the map app renders the same filtered list and cannot
-//   import this module. This app calls the setters; both read
-//   getFilteredPotaSpots().
+//   import this module. This app calls the setters; both read the connector's
+//   filtered views.
 //
 // - The band/mode selects have a "follow the radio" option. That is resolved to
 //   a concrete band/mode here before being handed to the connector, so the
@@ -26,10 +26,37 @@ function buildSpotSummary(spot) {
     ageMinutes === null ? null : `${ageMinutes}m ago`,
     spot.count ? `${spot.count} QSOs` : null,
     spot.spotter ? `spotter ${spot.spotter}` : null,
-    spot.source ? `source ${spot.source}` : null
+    spot.kind !== "dx" && spot.source ? `source ${spot.source}` : null
   ].filter(Boolean);
   const comment = spot.comments ? ` ${spot.comments}` : "";
   return `${parts.join(" | ")}${comment}`.trim();
+}
+
+function newestFirst(a, b) {
+  return (b.spotTime?.getTime() || 0) - (a.spotTime?.getTime() || 0);
+}
+
+function normalizeSpotSource(value) {
+  return value === "pota" || value === "dx" ? value : "all";
+}
+
+function selectVisibleSpots(potaSpots, dxSpots, source, limit = 40) {
+  if (source === "pota") return potaSpots.slice(0, limit);
+  if (source === "dx") return dxSpots.slice(0, limit);
+
+  const perSource = Math.floor(limit / 2);
+  const selected = [
+    ...potaSpots.slice(0, perSource),
+    ...dxSpots.slice(0, perSource)
+  ];
+  if (selected.length < limit) {
+    const remaining = [
+      ...potaSpots.slice(perSource),
+      ...dxSpots.slice(perSource)
+    ].sort(newestFirst);
+    selected.push(...remaining.slice(0, limit - selected.length));
+  }
+  return selected.sort(newestFirst);
 }
 
 export default {
@@ -40,6 +67,7 @@ export default {
 
     const els = {
       potaFilter: panelEl.querySelector("#pota-filter"),
+      sourceFilter: panelEl.querySelector("#spots-source-filter"),
       spotsBandFilter: panelEl.querySelector("#spots-band-filter"),
       spotsModeFilter: panelEl.querySelector("#spots-mode-filter"),
       potaSpotList: panelEl.querySelector("#pota-spot-list"),
@@ -50,31 +78,52 @@ export default {
       // for #serial-log.
     };
 
+    let spotSource = normalizeSpotSource(localStorage.getItem("webham.spotSource"));
 
-    function renderPotaSpots() {
-      const filteredSpots = spots.getFilteredPotaSpots();
+    function updateSourceButtons() {
+      els.sourceFilter?.querySelectorAll("button[data-spot-source]").forEach((button) => {
+        const active = button.dataset.spotSource === spotSource;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    function renderSpots() {
+      const filteredSpots = selectVisibleSpots(
+        spots.getFilteredPotaSpots(),
+        spots.getFilteredDxSpots(),
+        spotSource
+      );
       if (!filteredSpots.length) {
-        els.potaSpotList.innerHTML = '<div class="empty-state">No POTA spots match the current filter.</div>';
+        els.potaSpotList.innerHTML = '<div class="empty-state">No spots match the current filter.</div>';
         return;
       }
 
       els.potaSpotList.innerHTML = filteredSpots
-        .slice(0, 12)
-        .map(
-          (spot) => `
+        .map((spot) => {
+          const isDx = spot.kind === "dx";
+          const source = isDx ? "DX" : "POTA";
+          const meta = isDx
+            ? [spot.locationDesc || "Unknown DXCC", spot.band || "Unknown Band"]
+            : [
+                spot.reference || "No Ref",
+                spot.parkName || "Unnamed Park",
+                spot.locationDesc || "Unknown Area",
+                spot.grid || "No Grid"
+              ];
+
+          return `
             <article class="spot-card">
               <div class="spot-card-header">
                 <div class="spot-title">
                   <strong>${escapeHtml(spot.activator)}</strong>
                   <span class="badge muted">${escapeHtml(spot.mode || "Unknown")}</span>
+                  <span class="badge muted">${source}</span>
                 </div>
                 <span>${escapeHtml(spot.frequencyText)}</span>
               </div>
               <div class="spot-meta">
-                <span>${escapeHtml(spot.reference || "No Ref")}</span>
-                <span>${escapeHtml(spot.parkName || "Unnamed Park")}</span>
-                <span>${escapeHtml(spot.locationDesc || "Unknown Area")}</span>
-                <span>${escapeHtml(spot.grid || "No Grid")}</span>
+                ${meta.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}
               </div>
               <p>${escapeHtml(buildSpotSummary(spot))}</p>
               <div class="spot-actions">
@@ -82,25 +131,25 @@ export default {
                 <button type="button" class="secondary" data-action="spot-fill" data-spot-id="${escapeHtml(spot.id)}">Prefill Log Only</button>
               </div>
             </article>
-          `
-        )
+          `;
+        })
         .join("");
     }
 
-    async function handlePotaSpotClick(event) {
+    async function handleSpotClick(event) {
       const button = event.target.closest("[data-spot-id]");
       if (!button) {
         return;
       }
 
-      const spot = spots.getPotaSpots().find((item) => item.id === button.dataset.spotId);
+      const spot = spots.getSpotById(button.dataset.spotId);
       if (!spot) {
         return;
       }
 
       if (button.dataset.action === "spot-fill") {
         bus.dispatchEvent(new CustomEvent("prefill-log", { detail: spot }));
-        appendSerialLog(`Prefilled the log for POTA spot ${spot.activator} ${spot.reference}.`);
+        appendSerialLog(`Prefilled the log for ${spot.activator}.`);
         return;
       }
 
@@ -113,27 +162,45 @@ export default {
 
       if (cat.isConnected()) {
         await cat.setFrequency(cat.getStagedFrequency());
-        await cat.setMode();
-        appendSerialLog(`Tuned to POTA spot ${spot.activator} on ${spot.frequencyText} and prefilled the log.`);
+        // DX Summit does not always carry a mode. Leave the rig's current mode
+        // alone rather than applying whatever was staged by the previous spot.
+        if (spot.mode) await cat.setMode();
+        appendSerialLog(`Tuned to ${spot.activator} on ${spot.frequencyText} and prefilled the log.`);
       } else {
-        appendSerialLog(`Radio not connected, but staged ${spot.frequencyText} / ${spot.mode} and prefilled the log for ${spot.activator}.`);
+        const modeNote = spot.mode ? ` / ${spot.mode}` : "";
+        appendSerialLog(`Radio not connected, but staged ${spot.frequencyText}${modeNote} and prefilled the log for ${spot.activator}.`);
       }
     }
 
-    async function fetchPotaSpots(force = false) {
+    let potaError = null;
+    let dxError = null;
+
+    function updateStatus() {
+      if (!els.potaStatus) {
+        return;
+      }
+
+      const counts = `POTA ${spots.getPotaSpots().length} · DX ${spots.getDxSpots().length}`;
+      const error = dxError || potaError;
+      els.potaStatus.textContent = error ? `${counts} · feed error` : counts;
+      els.potaStatus.title = error ? (error.message || String(error)) : "";
+    }
+
+    async function refreshSpots(force = false) {
       if (els.refreshPotaBtn) {
         els.refreshPotaBtn.disabled = true;
       }
       if (els.potaStatus) {
-        els.potaStatus.textContent = force ? "Refreshing Spots" : "Loading Spots";
+        els.potaStatus.textContent = force ? "Refreshing spots" : "Loading spots";
       }
 
       try {
-        await spots.fetchPotaSpots(force);
+        await Promise.all([spots.fetchPotaSpots(force), spots.fetchDxSpots(force)]);
       } finally {
         if (els.refreshPotaBtn) {
           els.refreshPotaBtn.disabled = false;
         }
+        updateStatus();
       }
     }
 
@@ -150,14 +217,19 @@ export default {
       const mode = modeSel === "radio" ? cat.getMode() : modeSel;
       spots.setBandFilter(band);
       spots.setModeFilter(mode);
-      renderPotaSpots();
+      renderSpots();
       bus.dispatchEvent(new CustomEvent("spots-filter-changed"));
+    }
+
+    function handleSpotsChanged() {
+      renderSpots();
+      updateStatus();
     }
 
     // ====== Wiring ======
     els.potaFilter?.addEventListener("input", () => {
-      spots.setPotaFilter(els.potaFilter.value.trim().toLowerCase());
-      renderPotaSpots();
+      spots.setSpotFilter(els.potaFilter.value.trim().toLowerCase());
+      renderSpots();
       // js/apps/map/index.js's own bus.addEventListener("spots-filter-changed", ...)
       // runs the real renderMap() re-render on this event.
       bus.dispatchEvent(new CustomEvent("spots-filter-changed"));
@@ -173,35 +245,49 @@ export default {
     cat.addEventListener("mode", () => {
       if (els.spotsModeFilter?.value === "radio") applyBandModeFilters();
     });
-    els.potaSpotList?.addEventListener("click", handlePotaSpotClick);
-    els.refreshPotaBtn?.addEventListener("click", () => { void fetchPotaSpots(true); });
+    els.sourceFilter?.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-spot-source]");
+      if (!button) return;
+      spotSource = normalizeSpotSource(button.dataset.spotSource);
+      localStorage.setItem("webham.spotSource", spotSource);
+      updateSourceButtons();
+      renderSpots();
+    });
+    els.potaSpotList?.addEventListener("click", handleSpotClick);
+    els.refreshPotaBtn?.addEventListener("click", () => { void refreshSpots(true); });
     // Map app's marker popup dispatches this; single owner of tuneAndPrefillSpot logic.
     bus.addEventListener("tune-and-prefill-spot", (e) => tuneAndPrefillSpot(e.detail));
 
-    // Own "pota" listener for this app's rendering — js/apps/map/index.js
-    // (map pins) registers its own separate "pota" listener for its own
-    // rendering.
-    spots.addEventListener("pota", () => renderPotaSpots());
+    // Each feed owns its own event; the app renders both lists together and
+    // keeps per-feed errors so one failing source does not hide the other.
+    spots.addEventListener("pota", (event) => {
+      potaError = event.detail?.error || null;
+      handleSpotsChanged();
+    });
+    spots.addEventListener("dx", (event) => {
+      dxError = event.detail?.error || null;
+      handleSpotsChanged();
+    });
 
-    renderPotaSpots();
-    void fetchPotaSpots();
+    updateSourceButtons();
+    renderSpots();
+    void refreshSpots();
 
-    // POTA's spot API is a volunteer-run service, and this polled it every 60
-    // seconds for the entire life of the page — in every open tab, whether or not
-    // anyone was looking. Skip the poll while the document is hidden and catch up
-    // once on the way back, so a backgrounded WebHam costs POTA nothing.
-    const POTA_POLL_MS = 60000;
-    let lastPotaFetch = Date.now();
-    const refreshPota = () => {
-      lastPotaFetch = Date.now();
-      void fetchPotaSpots(true);
+    // Both feeds are refreshed on the same 60-second cadence. Skip the poll
+    // while the document is hidden and catch up once on the way back, so a
+    // backgrounded WebHam costs POTA and DX Summit nothing.
+    const SPOTS_POLL_MS = 60000;
+    let lastRefresh = Date.now();
+    const refresh = () => {
+      lastRefresh = Date.now();
+      void refreshSpots(true);
     };
     window.setInterval(() => {
       if (document.hidden) return;
-      refreshPota();
-    }, POTA_POLL_MS);
+      refresh();
+    }, SPOTS_POLL_MS);
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && Date.now() - lastPotaFetch >= POTA_POLL_MS) refreshPota();
+      if (!document.hidden && Date.now() - lastRefresh >= SPOTS_POLL_MS) refresh();
     });
   }
 };

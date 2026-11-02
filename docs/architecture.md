@@ -61,7 +61,7 @@ flowchart TD
         direction LR
         utils["utils.js"]
         grid["grid.js"]
-        psk["psk.js"]
+        helpers["dxcluster.js · psk.js"]
         bus["bus.js"]
     end
 
@@ -113,7 +113,7 @@ and talks to other apps only over the bus.
 | `map` | Leaflet map, QSO/spot/grid layers, PSKReporter overlay |
 | `satellites` | TLE fetch, pass prediction, Doppler split-tune, rotator |
 | `settings` | Station details, credentials, theme, FT8 colors |
-| `spots` | POTA cluster list and filtering |
+| `spots` | Combined POTA/DX cluster list, source toggle, and filtering |
 
 ### Connectors — `js/connectors/<name>.js`
 
@@ -124,17 +124,18 @@ concern and the state that goes with it.
 | --- | --- |
 | `cat` | Web Serial session, 111 radio profiles, wire codecs (CI-V / Yaesu 5-byte / ASCII), polling, frequency/mode/PTT |
 | `logbook` | Logbooks and QSO store, dupe queries, ADIF/Cabrillo generation, LoTW matching |
-| `spots` | POTA spot fetching, PSKReporter MQTT feed, spot filtering |
+| `spots` | POTA + DX Summit spot fetching, PSKReporter MQTT feed, spot filtering |
 | `audio` | Audio device config, per-app input/output routing, device enumeration |
 | `lookup` | QRZ / HamQTH callsign lookup, park name lookup, nearby references |
 | `rotator` | Az/el rotator serial port |
 | `settings` | Persisted preferences (`get` / `set` / `clear`) |
 
-### Shared — `js/utils.js`, `js/grid.js`, `js/psk.js`, `js/bus.js`
+### Shared — `js/utils.js`, `js/grid.js`, `js/dxcluster.js`, `js/psk.js`, `js/bus.js`
 
 Pure helpers with no DOM or connector dependencies. `utils.js` is formatting and
-band math; `grid.js` is Maidenhead/bearing/band-color math; `js/psk.js` is the
-PSKReporter topic/spot helpers the `spots` connector uses; `bus.js` is a single
+band math; `grid.js` is Maidenhead/bearing/band-color math; `js/dxcluster.js`
+is the DX Summit spot normalizer; `js/psk.js` is the PSKReporter topic/spot
+helpers the `spots` connector uses; `bus.js` is a single
 `EventTarget` for app-to-app events.
 
 ## Which app uses which connector
@@ -161,7 +162,7 @@ are dispatched only by the connector that owns them:
 | Connector | Events |
 | --- | --- |
 | `cat` | `status` · `frequency` · `mode` · `ptt` · `disconnect` · `serial-log` |
-| `spots` | `pota` · `psk` · `log` |
+| `spots` | `pota` · `dx` · `psk` · `log` |
 | `logbook` | `change` · `logbooks-change` |
 | `audio` | `devices-change` · `log` |
 | `settings` | `change` |
@@ -208,6 +209,7 @@ alongside a new app.
 node test-cat-codecs.mjs  # CAT wire codecs (BCD, CI-V framing, Yaesu 5-byte)
 node test-grid.mjs        # Maidenhead / distance / bearing / band color
 node test-psk.mjs         # PSKReporter topic + spot parsing
+node test-dxcluster.mjs   # DX Summit spot normalization
 node test-ft8-tome.mjs    # FT8 "calling me" highlight rule
 ```
 

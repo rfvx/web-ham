@@ -162,11 +162,11 @@ sub write_response {
   print $client "Permissions-Policy: geolocation=(self), microphone=(self), camera=(), payment=(), usb=(self), interest-cohort=()\r\n";
   print $client "Content-Security-Policy: "
     . "default-src 'self'; "
-    . "script-src 'self' 'sha256-PxYpOAntedsUntWSVSNJ8tkM00yECRo0ccasTNtMyaI=' 'wasm-unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com; "
+    . "script-src 'self' 'sha256-PxYpOAntedsUntWSVSNJ8tkM00yECRo0ccasTNtMyaI=' https://unpkg.com https://cdnjs.cloudflare.com; "
     . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; "
     . "font-src 'self' https://fonts.gstatic.com; "
     . "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com; "
-    . "connect-src 'self' https://api.pota.app https://api.sotl.as https://api.allorigins.win wss://mqtt.pskreporter.info:1886 ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:*; "
+    . "connect-src 'self' https://api.pota.app https://api.sotl.as https://api.allorigins.win https://dxsummit.fi wss://mqtt.pskreporter.info:1886 ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:*; "
     . "media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; "
     . "base-uri 'self'; form-action 'self'; frame-ancestors 'none'\r\n";
   print $client "Connection: close\r\n";

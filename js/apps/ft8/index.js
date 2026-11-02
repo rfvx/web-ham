@@ -13,9 +13,9 @@
 // - It reads ctx.logger the same way — optional-chained at call time — because
 //   either app may mount first.
 //
-// - The decoder is WASM (vendor/ft8js). That needs 'wasm-unsafe-eval' in the
-//   CSP and the .wasm files served as application/wasm; both are checked by
-//   check.sh and by the Pages build.
+// - The decoder is a GPL-3.0 JavaScript port of WSJT-X's FT8 decoder
+//   (vendor/ft8ts), run in a module Worker so a deep decode does not block the
+//   UI. The Worker is same-origin and precached by the service worker.
 //
 // - The slot clock corrects local drift against /api/time. FT8 slots are 15
 //   seconds and a clock off by more than about a second decodes nothing.
@@ -37,6 +37,8 @@ import {
   startFt8AudioMonitor, stopFt8AudioMonitor, ensureFt8TxAudioContext,
   applyFt8TxOutputDevice, playFt8Waveform, clearWaterfall, handleWaterfallClick, setTxBlank,
 } from "./audio.js";
+import { measureFt8Snr } from "./snr.js";
+
 import {
   FT8_AUTOSEQ_WATCHDOG_MS, updateFt8AutoSeqUi, runFt8Decode, runFt8EarlyDecode,
   ft8GridField, renderDecoderCandidates, updateFrameCaptureUi, parseFt8DecodeText,
@@ -420,7 +422,7 @@ function updateFt8Clock() {
     els.ft8WfFftLabel.textContent = els.ft8FftSize.value;
   }
 
-  // Fire WASM decode at the start of each 15-second slot boundary
+  // Fire the decoder at the start of each 15-second slot boundary
   if (secondsIntoCycle < 0.5 && ft8State.audioContext && ft8State.ft8Decoder) {
     const slotStart = Math.floor(now / 15000) * 15000;
     const minSamples = (ft8State.ft8SampleRate || 12000) * 15;
@@ -1028,8 +1030,7 @@ function ft8StageForAction(action, stateLabel) {
 function captureFt8QsoSnapshot({ note = "" } = {}) {
   syncFt8ToLog();
   const notesField = document.querySelector("#notes");
-  const historyText = ft8State.ft8TxHistory.map((entry) => entry.text).join(" | ");
-  notesField.value = [notesField.value.trim(), historyText ? `FT8 TX: ${historyText}` : "", note]
+  notesField.value = [notesField.value.trim(), note]
     .filter(Boolean)
     .join(" ");
   // buildQsoFromForm's return value (and seedDateTime's side effect landing
@@ -1241,12 +1242,16 @@ export function renderFt8TextDecodes() {
 
     for (const message of filtered) {
       const isCq = /\bCQ\b/i.test(message.text);
-      const db = typeof message.db === "number" ? message.db : parseFloat(message.db) || 0;
-      const snrClass = db >= -5 ? "dec-snr pos" : db >= -15 ? "dec-snr neg" : "dec-snr weak";
-      const snrText = db > 0 ? `+${db}` : String(db);
       const dfHz = Math.round(message.df || 0);
       const dtSec = Math.round(message.dt || 0);
       const timeLabel = `:${String((slotSec + dtSec) % 60).padStart(2, "0")}`;
+
+      // Use the decoder's WSJT-X-compatible SNR. Re-measuring here from the
+      // live buffer would be stale — this frame is from a later slot.
+      const snrRaw = message.snrMeasured ? (message.db ?? null) : null;
+      const snr = snrRaw ?? 0;
+      const snrClass = snr >= -5 ? "dec-snr pos" : snr >= -15 ? "dec-snr neg" : "dec-snr weak";
+      const snrText = snr > 0 ? `+${snr}` : String(snr);
 
       // Worked-before badge
       const tokens = (message.text || "").split(/\s+/);
@@ -1271,7 +1276,9 @@ export function renderFt8TextDecodes() {
       rows.push(`<div class="${rowClass}"
           data-ft8-decode-action="use"
           data-ft8-decode-text="${escapeHtml(message.text)}"
-          data-db="${db}"
+          data-snr="${snr}"
+          data-df="${dfHz}"
+          data-dt="${dtSec}"
           data-slot-ms="${slotMs}">
           <span class="dec-time">${timeLabel}</span>
           <span class="${snrClass}">${snrText}</span>
@@ -1320,8 +1327,9 @@ function handleFt8DecodeAction(event) {
   const text = button.dataset.ft8DecodeText || "";
   const rowEl = button.closest(".ft8-decode-row");
   const slotMs = Number(rowEl?.dataset.slotMs || 0) || ft8Now();
-  const snrDb = rowEl?.dataset.db !== undefined ? Number(rowEl.dataset.db) : undefined;
-  applyFt8DecodeToForm(text, slotMs, snrDb);
+  const df = Number(rowEl?.dataset.df || 0) || 0;
+  const dt = Number(rowEl?.dataset.dt || 0) || 0;
+  applyFt8DecodeToForm(text, slotMs, df, dt);
 
   // Update RX marker from the clicked row's freq column
   const row = button.closest(".ft8-decode-row");
@@ -1365,7 +1373,7 @@ function handleFt8MessageAction(event) {
   selectFt8Message(button.dataset.ft8MessageAction);
 }
 
-export function applyFt8DecodeToForm(text, slotMs, snrDb) {
+export function applyFt8DecodeToForm(text, slotMs, df, dt, snr = null) {
   const decoded = parseFt8DecodeText(text);
   if (!decoded) {
     appendSerialLog("That decode could not be turned into a guided FT8 contact step.");
@@ -1381,9 +1389,12 @@ export function applyFt8DecodeToForm(text, slotMs, snrDb) {
   if (decoded.receivedReport) {
     els.ft8ReceivedReport.value = decoded.receivedReport;
   }
-  // Report the DX at the SNR we actually copied them at (WSJT-X behaviour),
-  // rather than a static default.
-  const sentReport = formatFt8Report(snrDb);
+  // WSJT-X SNR: use the pre-measured value passed in from the decode row when
+  // available; otherwise measure from the current frame at the decoded tone
+  // frequency, matching the FT8 protocol definition (sync-tone power vs.
+  // wideband noise in a 2500 Hz reference bandwidth).
+  const snrRaw = snr !== null ? snr : measureFt8Snr(ft8State.ft8SampleBuffer, ft8State.ft8SampleRate, df, { dtSec: dt });
+  const sentReport = formatFt8Report(snrRaw ?? undefined);
   if (sentReport) {
     els.ft8SentReport.value = sentReport;
   }

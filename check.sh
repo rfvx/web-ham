@@ -94,7 +94,7 @@ layer_rule() {
   if [ -z "$hits" ]; then ok "$label"; else fail "$label"; echo "$hits" | sed 's/^/      /'; fi
 }
 layer_rule "no connector imports a mini-app" "^import .*from ['\"].*apps/" js/connectors/
-layer_rule "no shared module imports a mini-app" "^import .*from ['\"].*apps/" js/utils.js js/grid.js js/psk.js js/bus.js js/vendor.js js/serial-log.js
+layer_rule "no shared module imports a mini-app" "^import .*from ['\"].*apps/" js/utils.js js/grid.js js/dxcluster.js js/psk.js js/bus.js js/vendor.js js/serial-log.js
 layer_rule "no mini-app imports another mini-app" "^import .*from ['\"]\.\./[a-z-]+/index\.js" js/apps/
 layer_rule "the shell imports no mini-app" "^import .*from ['\"].*apps/" js/shell/
 # Every app must export the contract main.js relies on.
@@ -126,6 +126,7 @@ csp_check() {
 csp_check "sha256-PxYpOAntedsUntWSVSNJ8tkM00yECRo0ccasTNtMyaI=" "inline-script hash"
 csp_check "ws://localhost:\*" "rigctld bridge (ws://localhost)"
 csp_check "api.sotl.as" "SOTA lookup host"
+csp_check "dxsummit.fi" "DX Summit feed host"
 # Leaflet is not vendored, so js/vendor.js falls back to unpkg for BOTH the
 # script and the stylesheet. style-src is checked separately because losing it
 # fails quietly: the map's JS runs, the tiles load, and the map is unusable
@@ -133,7 +134,7 @@ csp_check "api.sotl.as" "SOTA lookup host"
 csp_check "unpkg.com" "Leaflet CDN host"
 csp_check "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com" \
   "Leaflet CDN in style-src"
-csp_check "wasm-unsafe-eval" "FT8 WASM"
+csp_check "worker-src 'self' blob:" "FT8 decoder Worker"
 csp_check "Permissions-Policy" "Permissions-Policy header"
 if grep -q "script-src 'self' 'unsafe-inline'" server.js server.pl start-server.ps1 _headers 2>/dev/null; then
   fail "script-src still allows 'unsafe-inline' somewhere — the hash makes it unnecessary"

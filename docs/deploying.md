@@ -147,7 +147,7 @@ Notable allowances, each earning its place:
 
 | Directive | Why |
 | --- | --- |
-| `wasm-unsafe-eval` | the vendored FT8 decoder is WASM |
+| `worker-src 'self' blob:` | the vendored FT8 decoder runs in a Web Worker |
 | `connect-src ws://localhost:*` | the optional rigctld bridge runs on the operator's own machine |
 | `img-src https://unpkg.com` | Leaflet's marker images |
 

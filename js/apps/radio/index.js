@@ -5,8 +5,8 @@
 //
 // Constraints worth knowing before changing anything here:
 //
-// - This app writes to elements in three other tabs. #pota-status is on Spots;
-//   the mission dashboard (#wh-sum-*, #wh-display-rx-freq) is on FT8; the
+// - This app writes to elements in two other tabs: the mission dashboard
+//   (#wh-sum-*, #wh-display-rx-freq) is on FT8; the
 //   frequency and mode fields it keeps in step with the VFO (#frequency, #mode,
 //   #band-quickset, #mode-quickset and their chips) are on the Logger. Those are
 //   queried from `document`, not `panelEl`, which is the shared convention for
@@ -146,9 +146,6 @@ export default {
       whSumGrid: document.querySelector("#wh-sum-grid"),
       whSumDecodes: document.querySelector("#wh-sum-decodes"),
       whDisplayRxFreq: document.querySelector("#wh-display-rx-freq"),
-
-      // Cross-tab: Spots tab (status text).
-      potaStatus: document.querySelector("#pota-status"),
 
       // Cross-tab: Logger tab (radio-follow frequency field + band chip/quickset).
       frequencyInput: document.querySelector("#frequency"),
@@ -672,15 +669,10 @@ export default {
     cat.addEventListener("ptt", () => updateRadioUi());
     cat.addEventListener("serial-log", (e) => appendSerialLog(e.detail));
 
-    // Own "pota" listener for this app's rendering —
-    // js/apps/spots/index.js's own listener
-    // keeps only the status text it sets before spots.fetchPotaSpots()
-    // resolves — see this file's header note.
+    // The Spots app owns the combined POTA/DX status text; this app only logs
+    // POTA refresh outcomes and keeps its mission dashboard clock current.
     spots.addEventListener("pota", (e) => {
       const { spots: spotArr, error } = e.detail;
-      els.potaStatus.textContent = error
-        ? "Spots Unavailable"
-        : (spotArr.length ? `${spotArr.length} Live Spots` : "No Live Spots");
       updateMissionDashboard();
       appendSerialLog(error
         ? `POTA spot refresh failed: ${error.message}`

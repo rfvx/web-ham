@@ -127,7 +127,7 @@ const SECURITY_HEADERS = {
     // inline event handler (SSTV's Load Image button) is now bound in JS. Keeping
     // 'unsafe-inline' here would have made the whole policy decorative against
     // the injected-script case it exists to stop.
-    `script-src 'self' ${INLINE_THEME_SCRIPT_HASH} 'wasm-unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com`,
+    `script-src 'self' ${INLINE_THEME_SCRIPT_HASH} https://unpkg.com https://cdnjs.cloudflare.com`,
     // style-src still allows 'unsafe-inline': index.html carries ~50 style=""
     // attributes and Leaflet sets inline styles on every pane it positions.
     // Inline *styles* cannot execute script, so this is a much smaller exposure
@@ -145,7 +145,7 @@ const SECURITY_HEADERS = {
     // with only a console violation to show for it.
     [
       "connect-src 'self'",
-      "https://api.pota.app https://api.sotl.as https://api.allorigins.win",
+      "https://api.pota.app https://api.sotl.as https://api.allorigins.win https://dxsummit.fi",
       "wss://mqtt.pskreporter.info:1886",
       "ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:*",
     ].join(" "),

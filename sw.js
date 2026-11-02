@@ -1,4 +1,4 @@
-const CACHE_NAME = "web-ham-logger-v43";
+const CACHE_NAME = "web-ham-logger-v45";
 const APP_SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -16,12 +16,10 @@ const APP_SHELL_ASSETS = [
   // offline — it was simply missing from this list. The broker itself needs
   // network; this only ensures the module loads instead of failing to fetch.
   "/vendor/mqtt/mqtt.min.js",
-  // The ft8js decode/encode WASM engine, loaded dynamically from
-  // js/apps/ft8/ft8-decoder.js via a vendor-relative URL. These live under
-  // /vendor/, not /js/, so the js/*.js globs below don't catch them.
-  "/vendor/ft8js/index.js",
-  "/vendor/ft8js/decode.wasm",
-  "/vendor/ft8js/encode.wasm",
+  // The ft8ts decode/encode engine, loaded dynamically from
+  // js/apps/ft8/ft8-decoder.js. It lives under /vendor/, not /js/, so the
+  // js/*.js globs below don't catch it.
+  "/vendor/ft8ts/ft8ts.mjs",
   // The full ES module graph reachable from js/main.js. Every module needs
   // listing: main.js is a small entry point that imports ~30 others, and an
   // unlisted one is fetched concurrently with SW install and may never land in
@@ -31,6 +29,7 @@ const APP_SHELL_ASSETS = [
   "/js/main.js",
   "/js/bus.js",
   "/js/grid.js",
+  "/js/dxcluster.js",
   "/js/psk.js",
   "/js/utils.js",
   "/js/vendor.js",
@@ -59,6 +58,8 @@ const APP_SHELL_ASSETS = [
   "/js/apps/ft8/decode.js",
   "/js/apps/ft8/ft8-decoder.js",
   "/js/apps/ft8/ft8-encoder.js",
+  "/js/apps/ft8/ft8ts-worker.js",
+  "/js/apps/ft8/snr.js",
   "/js/apps/logger/index.js",
   "/js/apps/map/index.js",
   "/js/apps/radio/index.js",
