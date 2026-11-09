@@ -18,7 +18,6 @@
 //   stream is drained and discarded; nothing parses position yet.
 import { maidenheadToLatLon } from "../../grid.js";
 import { buildYaesu5ByteFrequencyCommand } from "../../connectors/cat.js";
-import { appendSerialLog } from "../../serial-log.js";
 
 const SATELLITE_RADIO_FREQUENCIES = [
   { match: "ISS", rx: 145800000, tx: 145990000 }, // ISS FM Voice / APRS is 145.825 simplex
@@ -42,7 +41,7 @@ export default {
   id: "satellites",
   title: "Satellites",
   mount(panelEl, ctx) {
-    const { cat, rotator, bus } = ctx;
+    const { cat, rotator } = ctx;
 
     const els = {
       fetchTleBtn: panelEl.querySelector("#fetch-tle-btn"),
@@ -64,9 +63,6 @@ export default {
       rotatorStatus: panelEl.querySelector("#rotator-status"),
       rotatorAutoTrack: panelEl.querySelector("#rotator-auto-track"),
       rotatorRawOut: panelEl.querySelector("#rotator-raw-out"),
-      // Shared element outside #tab-satellites — same dual-query pattern
-      // js/apps/settings/index.js and js/apps/audio-macros/index.js use for
-      // #ft8-my-call/#serial-log.
     };
 
 
@@ -84,16 +80,6 @@ export default {
     // Mirrors the rotator connector's live writer state (previously read as
     // `state.satRotatorWriter` truthy) — see header note.
     let rotatorConnected = false;
-
-    // Latches the "uplink not tuned" warning (see setRadioSplitFrequencies)
-    // so it logs once per situation instead of once per ~1 Hz tracker tick —
-    // at 436 MHz the >5 Hz drift guard trips almost every tick, which was
-    // flooding #serial-log (~600-900 identical lines per pass). Reset
-    // wherever the situation actually changes: tracker start/stop and
-    // satellite selection (handleSatSelectionChange) or radio profile
-    // (bus "radio-profile-changed") — a genuinely new situation should warn
-    // again.
-    let warnedNoUplinkTune = false;
 
     async function fetchSatTles() {
       els.fetchTleBtn.disabled = true;
@@ -132,10 +118,8 @@ export default {
 
         els.satSelector.disabled = false;
         els.satTleStatus.textContent = `${Object.keys(satTles).length} Sats Loaded`;
-        appendSerialLog("Amateur TLEs successfully loaded via Celestrak.");
-      } catch (error) {
+      } catch {
         els.satTleStatus.textContent = "Error Loading TLEs";
-        appendSerialLog(`Failed to fetch TLEs: ${error.message}`);
       } finally {
         els.fetchTleBtn.disabled = false;
       }
@@ -147,9 +131,6 @@ export default {
         window.clearInterval(satTrackerTimerId);
         satTrackerTimerId = null;
       }
-      // New tracking context (tracker stopped, or about to restart for a
-      // different satellite) — let the uplink-not-tuned warning fire again.
-      warnedNoUplinkTune = false;
       els.satAutoTune.disabled = !satSelectedId;
       els.rotatorAutoTrack.disabled = !satSelectedId;
       if (!satSelectedId) {
@@ -185,7 +166,6 @@ export default {
 
       updateSatTelemetry();
       satTrackerTimerId = window.setInterval(updateSatTelemetry, 1000);
-      appendSerialLog(`Tracking started for ${satSelectedId}`);
     }
 
     async function updateSatTelemetry() {
@@ -328,12 +308,6 @@ export default {
         if (uplinkHz > 0) await cat.sendCommand(`ZZFB${String(uplinkHz).padStart(11, "0")};`, `CAT Tx B`);
       } else if (profile.protocol === "yaesu-5byte") {
         if (downlinkHz > 0) await cat.sendCommand(buildYaesu5ByteFrequencyCommand(downlinkHz), `CAT Rx VFO`);
-        if (uplinkHz > 0) {
-          if (!warnedNoUplinkTune) {
-            warnedNoUplinkTune = true;
-            appendSerialLog(`${profile.name} uplink not retuned: this CAT protocol has no VFO-select command. Downlink Doppler is still tracking; retune TX manually.`);
-          }
-        }
       } else {
         if (downlinkHz > 0) await cat.sendCommand(`FA${downlinkHz};`, `CAT Rx A`);
         if (uplinkHz > 0) await cat.sendCommand(`FB${uplinkHz};`, `CAT Tx B`);
@@ -366,12 +340,5 @@ export default {
       els.connectRotatorBtn.disabled = rotatorConnected;
       els.disconnectRotatorBtn.disabled = !rotatorConnected;
     });
-    rotator.addEventListener("serial-log", (e) => appendSerialLog(e.detail));
-
-    // A new radio profile may have a VFO-select command the previous one
-    // lacked (or vice versa) — let the uplink-not-tuned warning re-latch.
-    // See js/apps/radio/index.js's handleProfileChange() (dispatch site)
-    // and the warnedNoUplinkTune declaration above.
-    bus.addEventListener("radio-profile-changed", () => { warnedNoUplinkTune = false; });
   }
 };

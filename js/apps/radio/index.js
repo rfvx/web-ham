@@ -34,14 +34,11 @@
 // - FT8 state is read through ctx.ft8 (txInProgress, pruneDecodeTimestamps) and
 //   is undefined until that app mounts, so every read is optional-chained.
 //
-// - appendSerialLog is the shared one in js/serial-log.js. It used to be eight
-//   copies, and this app owned the write the other seven routed to.
 import {
   digiDisplayLabel, escapeHtml, parseFrequencyText,
   inferBandFromFrequency, mhzToBandName, formatSidebarVfo,
 } from "../../utils.js";
 import { RADIO_PROFILES, buildCivPacket, getSelectedModeLabel } from "../../connectors/cat.js";
-import { appendSerialLog } from "../../serial-log.js";
 
 const CW_MORSE_MAP = {
   A: ".-",
@@ -91,7 +88,7 @@ export default {
   id: "radio",
   title: "Radio Dashboard",
   mount(panelEl, ctx) {
-    const { cat, spots, audio, bus } = ctx;
+    const { cat, spots, bus } = ctx;
 
     let cwMacroInProgress = false;
 
@@ -344,7 +341,6 @@ export default {
       bus.dispatchEvent(new CustomEvent("radio-profile-changed"));
       updateRadioUi();
       persistCatSettings();
-      appendSerialLog(`Switched CAT profile to ${cat.getProfile().name}.`);
     }
 
     // Build the rig picker from the catalogue itself. These options used to be
@@ -568,30 +564,25 @@ export default {
 
     async function sendCwMacro() {
       if (!cat.isConnected()) {
-        appendSerialLog("Connect a radio before sending CW.");
         return;
       }
 
       if (ctx.ft8?.txInProgress) {
-        appendSerialLog("FT8 TX is active. Abort FT8 transmission before keying CW.");
         return;
       }
 
       const text = els.cwMacroText.value.trim().toUpperCase();
       if (!text) {
-        appendSerialLog("Enter CW text to key.");
         return;
       }
 
       const unsupported = [...new Set(text.replace(/\s+/g, "").split("").filter((char) => !CW_MORSE_MAP[char]))];
       if (unsupported.length) {
-        appendSerialLog(`CW macro has unsupported characters: ${unsupported.join(" ")}`);
         return;
       }
 
       const wpm = Number.parseInt(els.cwMacroWpm.value, 10);
       if (!Number.isFinite(wpm) || wpm < 5 || wpm > 60) {
-        appendSerialLog("CW speed must be between 5 and 60 WPM.");
         return;
       }
 
@@ -599,12 +590,10 @@ export default {
       const originalPttState = cat.getPtt();
       cwMacroInProgress = true;
       updateRadioUi();
-      appendSerialLog(`CW macro started (${wpm} WPM): ${text}`);
 
       try {
         const profile = cat.getProfile();
         const protocol = profile.protocol;
-        appendSerialLog(`Sending CW via ${protocol}: ${text}`);
 
         switch (protocol) {
           case "kenwood-ascii":
@@ -622,22 +611,19 @@ export default {
             await cat.sendCommand(buildCivPacket(0x17, 0x00, Array.from(textBytes)), "CW Keyer (0x17)");
             break;
           case "yaesu-5byte":
-            appendSerialLog("CAT CW keying is not supported for Yaesu 5-byte radios. Please use hardware keying.");
             break;
           default:
-            appendSerialLog(`CW keying not implemented for protocol: ${protocol}`);
             break;
         }
 
-        appendSerialLog("CW macro completed.");
-      } catch (error) {
-        appendSerialLog(`CW macro failed: ${error.message}`);
+      } catch {
+        // Keying errors are non-fatal here; the finally block restores PTT.
       } finally {
         cwMacroInProgress = false;
         try {
           await cat.setPtt(originalPttState);
-        } catch (error) {
-          appendSerialLog(`PTT restore failed after CW macro: ${error.message}`);
+        } catch {
+          // Restoring PTT is best-effort; the keying error is already handled.
         }
         updateRadioUi();
       }
@@ -667,28 +653,16 @@ export default {
     cat.addEventListener("mode", () => updateRadioUi());
     cat.addEventListener("status", () => { updateRadioUi(); syncRadioConsole(); });
     cat.addEventListener("ptt", () => updateRadioUi());
-    cat.addEventListener("serial-log", (e) => appendSerialLog(e.detail));
 
-    // The Spots app owns the combined POTA/DX status text; this app only logs
-    // POTA refresh outcomes and keeps its mission dashboard clock current.
-    spots.addEventListener("pota", (e) => {
-      const { spots: spotArr, error } = e.detail;
+    // The Spots app owns the combined POTA/DX status text; this app only keeps
+    // its mission dashboard clock current.
+    spots.addEventListener("pota", () => {
       updateMissionDashboard();
-      appendSerialLog(error
-        ? `POTA spot refresh failed: ${error.message}`
-        : `Loaded ${spotArr.length} live POTA spot${spotArr.length === 1 ? "" : "s"}.`);
     });
-    spots.addEventListener("log", (e) => appendSerialLog(e.detail));
-    audio.addEventListener("log", (e) => appendSerialLog(e.detail));
 
-    // js/apps/ft8/index.js and js/apps/logger/index.js each keep thin
-    // appendSerialLog/updateFreqBandChip/syncRadioConsole locals (many
-    // FT8/logger call sites still use those names) that dispatch these bus
-    // events instead of duplicating the real bodies above — see this file's
-    // header note.
-    // The bus "serial-log" forwarder that used to sit here is gone: FT8 and the
-    // logger write the shared strip directly now (js/serial-log.js), so a log
-    // line no longer depends on this app having mounted.
+    // FT8 and the logger still dispatch these bus events for the shared
+    // frequency/mode readouts instead of duplicating the real bodies above —
+    // see this file's header note.
     bus.addEventListener("freq-band-chip-refresh", () => updateFreqBandChip());
     bus.addEventListener("mode-quickset-refresh", () => updateModeQuickButtons());
     bus.addEventListener("radio-console-sync", () => syncRadioConsole());

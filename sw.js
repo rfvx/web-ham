@@ -1,4 +1,4 @@
-const CACHE_NAME = "web-ham-logger-v62";
+const CACHE_NAME = "web-ham-logger-v63";
 const APP_SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -33,7 +33,6 @@ const APP_SHELL_ASSETS = [
   "/js/psk.js",
   "/js/utils.js",
   "/js/vendor.js",
-  "/js/serial-log.js",
   "/js/shell/shell.js",
   "/js/shell/notice.js",
   "/js/shell/onboarding.js",

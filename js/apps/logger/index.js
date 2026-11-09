@@ -34,7 +34,6 @@ import {
   CABRILLO_CATEGORIES, contestFor, composeExchange, nextSerial,
 } from "../../connectors/logbook.js";
 import { getLotwP12Meta, getSecret } from "../../connectors/secure-store.js";
-import { appendSerialLog } from "../../serial-log.js";
 
 const LOTW_SYNC_KEY = "web-ham-logger.lotw-last-sync";
 // APP_LoTW_LASTQSL from the previous report. Its presence is also what marks a
@@ -689,7 +688,6 @@ export default {
       anchor.download = `${(settings.get().stationCall || "webham").toLowerCase()}-${(contestFor(book)?.id || "contest").toLowerCase()}.log`;
       anchor.click();
       URL.revokeObjectURL(url);
-      appendSerialLog(`Exported ${logbook.qsos().length} contacts to Cabrillo.`);
     }
 
     // ── Table + mobile cards ─────────────────────────────────────────────────
@@ -1324,7 +1322,6 @@ export default {
         : `webham-log-${date}.adi`;
       anchor.click();
       URL.revokeObjectURL(url);
-      appendSerialLog(`Exported ${logbook.qsos().length} contacts to ADIF.`);
     }
 
     function setLotwStatus(text, kind = "") {
@@ -1393,7 +1390,6 @@ export default {
         // failed upload, after ARRL had already accepted the log.
         const message = payload.message || "accepted";
         setLotwStatus(`Uploaded ${pending.length} QSOs — ${message.slice(0, 60)}`, "ok");
-        appendSerialLog(`LoTW upload: ${pending.length} QSOs — ${message}`);
         // Only the QSOs in this upload. Marking the whole logbook would hide any
         // contact that was excluded, and it would never be offered again.
         pending.forEach(qso => { qso.lotw_sent = "Y"; });
@@ -1402,7 +1398,6 @@ export default {
         renderOperationSidebar();
       } catch (error) {
         setLotwStatus(`Upload failed: ${error.message}`, "err");
-        appendSerialLog(`LoTW upload failed: ${error.message}`);
       } finally {
         if (els.lotwSignUploadBtn) els.lotwSignUploadBtn.disabled = false;
       }
@@ -1487,21 +1482,8 @@ export default {
           ? `${newlyConfirmed} new confirmation${newlyConfirmed === 1 ? "" : "s"}`
           : "no new confirmations";
         setLotwStatus(`Synced — ${headline}, ${confirmed} confirmed total`, "ok");
-        appendSerialLog(
-          `LoTW sync (${payload.full ? "full" : "incremental"}): ` +
-          `${lotwRecords.length} records, ${matchCount} matched, ${newlyConfirmed} newly confirmed, ${confirmed} confirmed total.`
-        );
-
-        // A record LoTW holds that nothing in the log matches is worth saying
-        // out loud — it usually means a QSO was logged with a different time or
-        // band, and it would otherwise look like the sync simply did nothing.
-        const unmatched = lotwRecords.length - matchCount;
-        if (unmatched > 0) {
-          appendSerialLog(`LoTW sync: ${unmatched} LoTW record(s) matched no logged contact.`);
-        }
       } catch (error) {
         setLotwStatus(`Sync failed: ${error.message}`, "err");
-        appendSerialLog(`LoTW sync failed: ${error.message}`);
       } finally {
         if (els.lotwDownloadBtn) els.lotwDownloadBtn.disabled = false;
       }
@@ -1629,7 +1611,6 @@ export default {
     // this is the one failure in WebHam that loses a contact, and a status line
     // in the corner is not enough during a run.
     logbook.addEventListener("persist-failed", (e) => {
-      appendSerialLog(`LOGBOOK NOT SAVED: ${e.detail}`);
       window.alert(e.detail);
     });
 

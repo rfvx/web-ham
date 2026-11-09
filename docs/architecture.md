@@ -161,18 +161,18 @@ are dispatched only by the connector that owns them:
 
 | Connector | Events |
 | --- | --- |
-| `cat` | `status` · `frequency` · `mode` · `ptt` · `disconnect` · `serial-log` |
+| `cat` | `status` · `frequency` · `mode` · `ptt` · `disconnect` |
 | `spots` | `pota` · `dx` · `psk` · `log` |
 | `logbook` | `change` · `logbooks-change` |
 | `audio` | `devices-change` · `log` |
 | `settings` | `change` |
-| `rotator` | `status` · `serial-log` |
+| `rotator` | `status` |
 
 **Bus events** (`ctx.bus`) carry app-to-app requests that belong to no connector:
 
 `prefill-log` · `tune-and-prefill-spot` · `spots-filter-changed` · `map-refresh` ·
 `ft8-decodes` · `ft8-log` · `ft8-session-stopping` · `ft8-preview-refresh` ·
-`serial-log` · `activate-tab` · `tab-activated` · `radio-profile-changed` ·
+`activate-tab` · `tab-activated` · `radio-profile-changed` ·
 `radio-console-sync` · `dupe-banner-refresh` · `freq-band-chip-refresh` ·
 `frequency-display-updated` · `voice-keyer-refresh`
 

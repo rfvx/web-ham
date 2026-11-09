@@ -9,8 +9,7 @@
 // failed fetch first causes Firefox to reject the mic prompt.
 //
 // Cross-file seams (circular import with ./index.js, safe — see that file's
-// header note): shares `ft8State`, calls index.js's `appendSerialLog` (thin
-// bus dispatcher), `renderFt8TextDecodes` (decode-list UI, called from
+// header note): shares `ft8State`, `renderFt8TextDecodes` (decode-list UI, called from
 // stopFt8AudioMonitor's reset tail) and `updateFt8TxUi` (called from
 // handleWaterfallClick's right-click-sets-TX-tone branch). Also imports
 // decode.js's `renderDecoderCandidates`/`updateFrameCaptureUi` (reset tail)
@@ -35,7 +34,7 @@
 // to the loop: the blank waterfall row + the meter pin.
 import { audio } from "../../connectors/audio.js";
 import { cat } from "../../connectors/cat.js";
-import { ft8State, appendSerialLog, renderFt8TextDecodes, updateFt8TxUi } from "./index.js";
+import { ft8State, renderFt8TextDecodes, updateFt8TxUi } from "./index.js";
 import {
   renderDecoderCandidates, updateFrameCaptureUi, analyzeFt8Frames, updateExperimentalDecoder,
 } from "./decode.js";
@@ -65,7 +64,6 @@ const els = {
 export async function startFt8AudioMonitor() {
   if (!navigator.mediaDevices) {
     els.ft8AudioStatus.textContent = "No Media API";
-    appendSerialLog("This browser does not expose the media capture APIs needed for the FT8 monitor.");
     return;
   }
 
@@ -119,13 +117,10 @@ export async function startFt8AudioMonitor() {
     ft8State.syncQuality = 0;
     els.ft8AudioStatus.textContent = "Audio Live";
     els.ft8DecoderStatus.textContent = ft8State.ft8Decoder ? "Listening" : "Decoder Error";
-    appendSerialLog("FT8 audio monitor started.");
     await audio.populateAllDevices();
     drawWaterfall();
-  } catch (error) {
+  } catch {
     els.ft8AudioStatus.textContent = "Audio Error";
-    const detail = [error.name, error.message, error.constraint ? `constraint: ${error.constraint}` : ""].filter(Boolean).join(" — ");
-    appendSerialLog(`FT8 audio monitor failed: ${detail}`);
   }
 }
 
@@ -269,14 +264,12 @@ export function handleWaterfallClick(event) {
   if (event.type === "contextmenu") {
     els.ft8TxTone.value = String(clampedHz);
     updateFt8TxUi();
-    appendSerialLog(`FT8 TX tone → ${clampedHz} Hz`);
   } else {
     if (els.ft8WfRxMarker) {
       els.ft8WfRxMarker.style.left = `${pct.toFixed(1)}%`;
       els.ft8WfRxMarker.dataset.label = `RX ${clampedHz}`;
     }
     if (els.whDisplayRxFreq) els.whDisplayRxFreq.value = String(clampedHz);
-    appendSerialLog(`FT8 RX tuned → ${clampedHz} Hz`);
   }
 }
 
@@ -315,8 +308,8 @@ export async function ensureFt8TxAudioContext() {
     ft8State.ft8TxSinkEl = new Audio();
     ft8State.ft8TxSinkEl.srcObject = ft8State.ft8TxMediaDest.stream;
     await applyFt8TxOutputDevice();
-    await ft8State.ft8TxSinkEl.play().catch(err => {
-      appendSerialLog(`FT8 TX audio: play() blocked — ${err.message}. Click anywhere on the page and retry.`);
+    await ft8State.ft8TxSinkEl.play().catch(() => {
+      // Autoplay can stay blocked until the user interacts with the page.
     });
   }
 
@@ -337,9 +330,8 @@ export async function applyFt8TxOutputDevice() {
     const label = deviceId
       ? ([...(outputEl?.options || [])].find(o => o.value === deviceId)?.text || deviceId)
       : "default output";
-    appendSerialLog(`FT8 TX audio → ${label}`);
-  } catch (err) {
-    appendSerialLog(`FT8 TX audio output: setSinkId failed — ${err.message}`);
+  } catch {
+    // Keep the default output when the browser rejects the requested sink.
   }
 }
 

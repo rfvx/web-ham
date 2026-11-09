@@ -22,7 +22,6 @@
 // - Voice macros are stored in IndexedDB, not localStorage: they are audio
 //   blobs, and localStorage holds the log.
 import { escapeHtml } from "../../utils.js";
-import { appendSerialLog } from "../../serial-log.js";
 
 // ====== Voice Macro Database ======
 const VOICE_DB_NAME = "WebHamVoiceDB";
@@ -54,11 +53,6 @@ export default {
       audioMonitorVolumeLabel: document.querySelector("#audio-monitor-volume-label"),
       // Sidebar audio-perm status dot — outside #tab-audio-macros, see header note.
       audioPermDot: document.querySelector("#audio-perm-dot"),
-      // Shared debug log — outside #tab-audio-macros too (lives on the Radio
-      // tab); js/apps/radio/index.js keeps its own #serial-log reference
-      // (the DOM-write owner) for its own many callers, this app queries it
-      // independently, same dual-query pattern the settings app uses for
-      // #ft8-my-call etc.
     };
 
 
@@ -82,11 +76,9 @@ export default {
       if (typeof relay.setSinkId === "function") {
         try {
           await relay.setSinkId(deviceId || "");
-        } catch (err) {
-          appendSerialLog(`Audio Monitor: setSinkId failed — ${err.message}`);
+        } catch {
+          // Keep the default output when the browser rejects the requested sink.
         }
-      } else {
-        appendSerialLog("Audio Monitor: setSinkId not supported — using default output.");
       }
       // Update routing status label
       const inputTrack  = audioMonitorState.stream?.getAudioTracks()[0];
@@ -172,7 +164,6 @@ export default {
     async function startAudioMonitor() {
       if (!navigator.mediaDevices) {
         if (els.audioMonitorStatus) els.audioMonitorStatus.textContent = "No Media API";
-        appendSerialLog("Audio Monitor: browser does not expose Media Capture APIs.");
         return;
       }
 
@@ -230,16 +221,13 @@ export default {
         if (els.audioMonitorStartBtn)   els.audioMonitorStartBtn.disabled      = true;
         if (els.audioMonitorStopBtn)    els.audioMonitorStopBtn.disabled       = false;
 
-        appendSerialLog("Audio Monitor started.");
         drawSpectrumFrame();
 
       } catch (err) {
         if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
           if (els.audioMonitorStatus) els.audioMonitorStatus.textContent = "Mic Denied";
-          appendSerialLog("Audio Monitor: microphone access denied. Check browser permissions.");
         } else {
           if (els.audioMonitorStatus) els.audioMonitorStatus.textContent = "Error";
-          appendSerialLog(`Audio Monitor start failed: ${err.message}`);
         }
       }
     }
@@ -286,7 +274,6 @@ export default {
         ctx2d.fillRect(0, 0, canvas.width, canvas.height);
       }
 
-      appendSerialLog("Audio Monitor stopped.");
     }
 
     // Cross-panel seam for js/shell/shell.js's applyAudioDeviceConfig(). Was
@@ -299,7 +286,6 @@ export default {
       const track = audioMonitorState.stream?.getAudioTracks()[0];
       if (track && track.readyState === "ended") {
         void stopAudioMonitor();
-        appendSerialLog("Audio Monitor: input device disconnected.");
         return;
       }
       const currentInputId = audioMonitorState.stream
@@ -453,8 +439,8 @@ export default {
       try {
         const macros = await loadVoiceMacrosDb();
         voiceMacros = macros.map(m => ({ ...m, url: URL.createObjectURL(m.blob) }));
-      } catch (error) {
-        appendSerialLog(`Failed to load voice macros: ${error.message}`);
+      } catch {
+        // Ignore unreadable voice macros; the picker simply stays empty.
       }
     }
 
@@ -540,7 +526,6 @@ export default {
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-        appendSerialLog("Voice recording is unavailable in this browser.");
         return;
       }
 
@@ -581,16 +566,14 @@ export default {
           voiceRecordingMacroId = null;
           voiceStatus = "Idle";
           updateVoiceKeyerUi();
-          appendSerialLog("Voice macro recorded and saved.");
         };
 
         activeRecorder.start();
         voiceRecordingMacroId = id;
         voiceStatus = "Recording";
         updateVoiceKeyerUi();
-        appendSerialLog("Recording voice macro...");
-      } catch (error) {
-        appendSerialLog(`Voice recording failed: ${error.message}`);
+      } catch {
+        // Ignore a failed recording; the UI stays in its idle state.
       }
     }
 
@@ -614,7 +597,6 @@ export default {
     async function transmitRecordedVoiceClip(id) {
       const macro = voiceMacros.find(m => m.id === id);
       if (!macro || !macro.blob) {
-        appendSerialLog("Record a voice clip first.");
         return;
       }
       await transmitVoiceMessage(`Voice Macro: ${macro.name}`, () => playAudioBlobToOutput(macro.blob));
@@ -623,7 +605,6 @@ export default {
     async function transmitTypedTextToSpeech() {
       const text = els.voiceTtsText.value.trim();
       if (!text) {
-        appendSerialLog("Type a message before transmitting text-to-speech.");
         return;
       }
 
@@ -632,12 +613,10 @@ export default {
 
     async function transmitVoiceMessage(description, playHandler) {
       if (!cat.isConnected()) {
-        appendSerialLog("Connect the radio before voice keying.");
         return;
       }
 
       if (voiceTxInProgress) {
-        appendSerialLog("Voice keyer is already transmitting.");
         return;
       }
 
@@ -650,9 +629,8 @@ export default {
         voiceStatus = "Transmitting";
         updateVoiceKeyerUi();
         await playHandler();
-        appendSerialLog(`Voice TX complete (${description}).`);
-      } catch (error) {
-        appendSerialLog(`Voice TX failed: ${error.message}`);
+      } catch {
+        // Ignore playback failures; the finally block cleans up PTT.
       } finally {
         try {
           await cat.setPtt(false);

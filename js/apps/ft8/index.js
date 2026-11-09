@@ -26,7 +26,6 @@ import { cat } from "../../connectors/cat.js";
 import { audio } from "../../connectors/audio.js";
 import { logbook } from "../../connectors/logbook.js";
 import { bus } from "../../bus.js";
-import { appendSerialLog as writeSerialLog } from "../../serial-log.js";
 import {
   escapeHtml, normalizeToken, normalizeReport, parseFrequencyText,
   inferBandFromFrequency, wait, FT8_BAND_FREQUENCIES, digiDisplayLabel,
@@ -111,12 +110,6 @@ let appCtx = null;
 // ── Shell seams: thin dispatchers over bus events another mini-app's real
 // implementation listens for (same shape as every other mini-app's copy —
 // see js/apps/radio/index.js's header note). ──────────────────────────────
-// Was a bus "serial-log" dispatch that the RADIO app listened for and forwarded
-// to its own identical copy of the write. That made every FT8 log line depend on
-// the radio app having mounted; it writes the shared strip directly now.
-// Re-exported under the original name because ~38 call sites in this file (and
-// js/apps/ft8/decode.js) use it.
-export const appendSerialLog = writeSerialLog;
 
 function updateFreqBandChip() {
   bus.dispatchEvent(new CustomEvent("freq-band-chip-refresh"));
@@ -138,10 +131,8 @@ async function initializeFt8Decoder() {
     ft8State.ft8Decoder = await loadFt8Decoder();
     ft8State.ft8Encoder = createFt8Encoder(ft8State.ft8Decoder);
     els.ft8DecoderStatus.textContent = "Decoder Ready";
-    appendSerialLog("FT8 text decoder loaded with FT8 encoder backend.");
-  } catch (error) {
+  } catch {
     els.ft8DecoderStatus.textContent = "Decoder Error";
-    appendSerialLog(`FT8 decoder load failed: ${error.message}`);
   }
 }
 
@@ -171,7 +162,6 @@ function applyFt8Defaults() {
   updateFreqBandChip();
   updateModeQuickButtons();
   syncRadioConsole();
-  appendSerialLog(`Loaded FT8 defaults: ${band} ${mhz} MHz on ${profile.name}.`);
 }
 
 // Cross-fill the current FT8 exchange (DX call/grid, reports, session notes)
@@ -256,10 +246,8 @@ async function syncFt8Clock() {
     }
     offsets.sort((a, b) => a - b);
     ft8State.ft8ClockOffsetMs = offsets[1]; // median of 3 probes
-    const sign = ft8State.ft8ClockOffsetMs >= 0 ? "+" : "";
-    appendSerialLog(`FT8 clock synced (3-probe median): offset ${sign}${ft8State.ft8ClockOffsetMs} ms`);
   } catch {
-    appendSerialLog("FT8 clock sync failed — using system clock.");
+    // Fall back to the system clock when the time probe fails.
   }
 }
 
@@ -604,7 +592,6 @@ function cycleFt8TxParity() {
   ft8State.ft8TxParity = ft8State.ft8TxParity === null ? "even"
     : ft8State.ft8TxParity === "even" ? "odd" : null;
   updateFt8TxParityUi();
-  appendSerialLog(`FT8 TX parity → ${ft8State.ft8TxParity ? ft8State.ft8TxParity.toUpperCase() : "AUTO"}`);
 }
 
 function updateFt8TxParityUi() {
@@ -656,7 +643,6 @@ export function selectFt8Message(action) {
     const validationError = validateFt8TransmitRequest("freetext", text);
     if (validationError) {
       flashFt8TxStatus(validationError);
-      appendSerialLog(validationError);
       return;
     }
   }
@@ -671,7 +657,6 @@ export function selectFt8Message(action) {
     void abortFt8Transmission();
     ft8State.ft8LastDispatchedSlot = -1;
   }
-  appendSerialLog(`FT8 message selected: ${action.toUpperCase()}`);
   updateFt8TxUi();
 }
 
@@ -682,14 +667,12 @@ export function setFt8TxEnabled(enabled, reason = "") {
   if (enabled) {
     if (!ft8State.ft8SelectedAction) {
       flashFt8TxStatus("Select a message first");
-      appendSerialLog("Enable Tx: select a message (CQ, Reply, …) before arming.");
       return;
     }
     const message = ft8SelectedMessage();
     const validationError = validateFt8TransmitRequest(ft8State.ft8SelectedAction, message?.text || "");
     if (validationError) {
       flashFt8TxStatus(validationError);
-      appendSerialLog(validationError);
       return;
     }
     ft8State.ft8TxEnabled = true;
@@ -697,7 +680,6 @@ export function setFt8TxEnabled(enabled, reason = "") {
     if (ft8State.ft8TxStatus === "Idle") ft8State.ft8TxStatus = "Armed";
     startFt8Timer();
     void ensureFt8TxAudioContext();
-    appendSerialLog(reason || "FT8 Enable Tx ON — selected message transmits each matching slot.");
   } else {
     ft8State.ft8TxEnabled = false;
     ft8State.ft8LastDispatchedSlot = -1;
@@ -708,7 +690,6 @@ export function setFt8TxEnabled(enabled, reason = "") {
     if (ft8State.ft8TxInProgress && ft8State.ft8TxStatus !== "Transmitting") {
       void abortFt8Transmission();
     }
-    appendSerialLog(reason || "FT8 Enable Tx OFF.");
   }
   updateFt8TxUi();
 }
@@ -825,17 +806,12 @@ async function dispatchFt8Transmission(targetTime) {
     setFt8TxEnabled(false, `FT8 Enable Tx OFF — ${validationError}`);
     return;
   }
-  if (!cat.isConnected()) {
-    appendSerialLog("No radio connected — PTT will be skipped, audio-only TX.");
-  }
-
   // First transmission with no parity constraint pins our period to this TX
   // slot (WSJT-X Tx even/odd): repeats land on alternating slots with an RX
   // slot between, never back-to-back. CQ re-selection clears it again.
   if (!ft8State.ft8TxParity) {
     ft8State.ft8TxParity = Math.floor(targetTime / 15000) % 2 === 0 ? "even" : "odd";
     updateFt8TxParityUi();
-    appendSerialLog(`FT8 TX parity pinned to ${ft8State.ft8TxParity.toUpperCase()} (first armed transmission).`);
   }
 
   const toneHz = clampFt8Tone(Number(els.ft8TxTone.value) || 1500);
@@ -847,10 +823,8 @@ async function dispatchFt8Transmission(targetTime) {
   updateFt8TxUi();
 
   try {
-    appendSerialLog(`[TX] Encoding: "${queued.text}" @ ${queued.toneHz} Hz`);
     await ensureFt8TxAudioContext();
     const encoded = await ft8State.ft8Encoder.encodeMessage(queued.text, { toneHz: queued.toneHz });
-    appendSerialLog(`[TX] Encode OK: ${encoded.waveform.length} samples, ${encoded.durationSeconds.toFixed(2)} s`);
 
     // Hold PTT until shortly before the slot so the rig isn't keyed on dead air.
     const pttLeadMs = 250;
@@ -860,7 +834,6 @@ async function dispatchFt8Transmission(targetTime) {
 
     ft8State.ft8TxStatus = "PTT On";
     updateFt8TxUi();
-    appendSerialLog(`[TX] PTT on`);
     await cat.setPtt(true);
 
     const waitMs = targetTime - ft8Now();
@@ -873,9 +846,7 @@ async function dispatchFt8Transmission(targetTime) {
     ft8State.ft8TxStatus = "Transmitting";
     ft8State.ft8QsoStage = ft8StageForAction(queued.action, "sent");
     updateFt8TxUi();
-    appendSerialLog(`[TX] Playing waveform`);
     await playFt8Waveform(encoded.waveform, encoded.sampleRate);
-    appendSerialLog(`[TX] Waveform done, PTT off`);
     await cat.setPtt(false);
 
     ft8State.ft8LastTxText = queued.text;
@@ -896,15 +867,10 @@ async function dispatchFt8Transmission(targetTime) {
           ft8State.ft8QsoStage = "Ready to continue";
           updateFt8TxUi();
           enqueueFt8LogConfirm(qso);
-          appendSerialLog(`FT8 QSO complete with ${qso.callsign} — awaiting log confirmation.`);
-        } else {
-          appendSerialLog("FT8 QSO complete, but no DX callsign was staged — nothing to log.");
         }
       }
     }
-    appendSerialLog(`FT8 transmitted: ${queued.text}`);
   } catch (error) {
-    appendSerialLog(`FT8 transmit failed: ${error.message}`);
     try {
       await cat.setPtt(false);
     } catch {
@@ -951,15 +917,13 @@ async function startFt8Tune() {
     ft8State.ft8TxStatus = "Tuning";
     updateFt8TxUi();
     await cat.setPtt(true);
-    appendSerialLog(`[Tune] PTT on — ${toneHz} Hz carrier (auto-stop in 30 s)`);
-    ft8State.ft8TuneTimerId = window.setTimeout(() => { void stopFt8Tune("Tune auto-stopped after 30 s."); }, 30000);
-  } catch (error) {
-    appendSerialLog(`Tune failed: ${error.message}`);
+    ft8State.ft8TuneTimerId = window.setTimeout(() => { void stopFt8Tune(); }, 30000);
+  } catch {
     await stopFt8Tune();
   }
 }
 
-async function stopFt8Tune(message = "") {
+async function stopFt8Tune() {
   if (ft8State.ft8TuneTimerId) {
     clearTimeout(ft8State.ft8TuneTimerId);
     ft8State.ft8TuneTimerId = null;
@@ -975,14 +939,9 @@ async function stopFt8Tune(message = "") {
   ft8State.ft8TuneInProgress = false;
   if (ft8State.ft8TxStatus === "Tuning") ft8State.ft8TxStatus = "Idle";
   updateFt8TxUi();
-  appendSerialLog(message || "[Tune] PTT off, tune complete.");
 }
 
-async function abortFt8Transmission(message = "") {
-  if (ft8State.ft8TxInProgress) {
-    appendSerialLog(`[TX] Abort called while transmitting — mid-TX abort.`);
-  }
-
+async function abortFt8Transmission() {
   if (ft8State.ft8TxSourceNode) {
     try {
       ft8State.ft8TxSourceNode.stop();
@@ -1004,9 +963,6 @@ async function abortFt8Transmission(message = "") {
   if (!ft8State.ft8TxInProgress) {
     ft8State.ft8TxStatus = ft8State.ft8TxEnabled ? "Armed" : "Idle";
     updateFt8TxUi();
-  }
-  if (message) {
-    appendSerialLog(message);
   }
 }
 
@@ -1058,7 +1014,6 @@ function captureFt8QsoSnapshot({ note = "" } = {}) {
 function logFt8Qso(isAuto = false) {
   const qso = captureFt8QsoSnapshot({ note: isAuto ? "Auto-logged after 73." : "" });
   if (!qso) {
-    appendSerialLog("Enter or stage a DX callsign before logging the FT8 QSO.");
     return;
   }
 
@@ -1069,7 +1024,6 @@ function logFt8Qso(isAuto = false) {
     ft8State.ft8LastTxText = "Logged after 73";
   }
   updateFt8TxUi();
-  appendSerialLog(`FT8 QSO logged${isAuto ? " automatically" : ""} for ${qso.callsign}.`);
 }
 
 // Push a captured QSO snapshot onto the confirm queue. If it's the only item,
@@ -1101,9 +1055,6 @@ function resolveFt8LogConfirm(action) {
   if (action === "log") {
     logbook.commit(qso);
     ft8State.ft8WorkedCallsigns.add(qso.callsign.toUpperCase());
-    appendSerialLog(`FT8 QSO logged for ${qso.callsign} (confirmed).`);
-  } else {
-    appendSerialLog(`FT8 QSO with ${qso.callsign} skipped (not logged).`);
   }
   if (ft8State.ft8LogQueue.length > 0) {
     renderFt8LogConfirmPopup();
@@ -1359,7 +1310,6 @@ function handleFt8DecodeAction(event) {
       ft8State.ft8AutoSeq = true;
       ft8State.ft8AutoSeqDeadline = ft8Now() + FT8_AUTOSEQ_WATCHDOG_MS;
       updateFt8AutoSeqUi();
-      appendSerialLog("FT8 auto-sequencing enabled (Reply).");
     }
   }
 }
@@ -1376,7 +1326,6 @@ function handleFt8MessageAction(event) {
 export function applyFt8DecodeToForm(text, slotMs, df, dt, snr = null) {
   const decoded = parseFt8DecodeText(text);
   if (!decoded) {
-    appendSerialLog("That decode could not be turned into a guided FT8 contact step.");
     return;
   }
 
@@ -1412,7 +1361,6 @@ export function applyFt8DecodeToForm(text, slotMs, df, dt, snr = null) {
 
   renderFt8Messages();
   updateFt8TxUi();
-  appendSerialLog(`Staged FT8 decode: ${decoded.summary}`);
 }
 
 export default {
@@ -1567,16 +1515,13 @@ export default {
         ft8State.ft8AutoSeq = false;
         updateFt8AutoSeqUi();
       }
-      void abortFt8Transmission("FT8 Tx halted — exchange cleared, Enable Tx still armed.");
+      void abortFt8Transmission();
       updateFt8TxUi();
     });
     safeBind(els.ft8EnableTxBtn, "click", () => { setFt8TxEnabled(!ft8State.ft8TxEnabled); });
     safeBind(els.ft8FreeTextBtn, "click", () => { selectFt8Message("freetext"); });
     safeBind(els.ft8FreeText, "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); selectFt8Message("freetext"); } });
     safeBind(els.ft8TxParityBtn, "click", () => { cycleFt8TxParity(); });
-    safeBind(els.ft8SkipTx1, "change", () => {
-      appendSerialLog(`FT8 Skip Tx1 ${els.ft8SkipTx1.checked ? "ON — answering a CQ sends a report (no grid)" : "OFF — answering a CQ sends your grid first"}.`);
-    });
     safeBind(els.ft8TuneBtn, "click", () => { void toggleFt8Tune(); });
     let lastBandClick = { band: null, at: 0 };
     let tuneHintBtn = null, tuneHintTimer = null;
@@ -1613,7 +1558,6 @@ export default {
       ft8State.ft8AutoSeq = !ft8State.ft8AutoSeq;
       if (ft8State.ft8AutoSeq) ft8State.ft8AutoSeqDeadline = ft8Now() + FT8_AUTOSEQ_WATCHDOG_MS;
       updateFt8AutoSeqUi();
-      appendSerialLog(`FT8 auto-sequencing ${ft8State.ft8AutoSeq ? "enabled" : "disabled"}.`);
     });
     safeBind(els.ft8TextDecodes, "click", handleFt8DecodeAction);
     safeBind(els.ft8MessageList, "click", handleFt8MessageAction);

@@ -99,7 +99,7 @@ export function normalizePotaSpot(rawSpot) {
     activator: String(rawSpot.activator).toUpperCase(),
     frequencyHz,
     // Deliberately NOT escaped: this value is also written to an <input>
-    // .value and the serial-log textarea. Escaping happens at each render site.
+    // .value. Escaping happens at each render site.
     frequencyText: frequencyHz ? formatFrequency(frequencyHz) : String(rawSpot.frequency),
     mode: String(rawSpot.mode || "").toUpperCase(),
     reference: rawSpot.reference || "",

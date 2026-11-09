@@ -18,7 +18,6 @@
 // - The 60-second refresh skips while the document is hidden. POTA's API is
 //   volunteer-run and this used to poll it from every backgrounded tab.
 import { escapeHtml, inferBandFromFrequency } from "../../utils.js";
-import { appendSerialLog } from "../../serial-log.js";
 
 function buildSpotSummary(spot) {
   const ageMinutes = spot.spotTime ? Math.max(0, Math.round((Date.now() - spot.spotTime.getTime()) / 60000)) : null;
@@ -73,9 +72,6 @@ export default {
       potaSpotList: panelEl.querySelector("#pota-spot-list"),
       refreshPotaBtn: panelEl.querySelector("#refresh-pota-btn"),
       potaStatus: panelEl.querySelector("#pota-status"),
-      // Shared element outside #tab-spots — same dual-query pattern
-      // js/apps/satellites/index.js and js/apps/audio-macros/index.js use
-      // for #serial-log.
     };
 
     let spotSource = normalizeSpotSource(localStorage.getItem("webham.spotSource"));
@@ -149,7 +145,6 @@ export default {
 
       if (button.dataset.action === "spot-fill") {
         bus.dispatchEvent(new CustomEvent("prefill-log", { detail: spot }));
-        appendSerialLog(`Prefilled the log for ${spot.activator}.`);
         return;
       }
 
@@ -165,10 +160,6 @@ export default {
         // DX Summit does not always carry a mode. Leave the rig's current mode
         // alone rather than applying whatever was staged by the previous spot.
         if (spot.mode) await cat.setMode();
-        appendSerialLog(`Tuned to ${spot.activator} on ${spot.frequencyText} and prefilled the log.`);
-      } else {
-        const modeNote = spot.mode ? ` / ${spot.mode}` : "";
-        appendSerialLog(`Radio not connected, but staged ${spot.frequencyText}${modeNote} and prefilled the log for ${spot.activator}.`);
       }
     }
 

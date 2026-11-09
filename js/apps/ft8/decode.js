@@ -3,8 +3,7 @@
 // FT8 protocol constants both depend on.
 //
 // Cross-file seams (circular import with ./index.js, safe — see that file's
-// header note): this module reads/writes the shared `ft8State` object and
-// calls index.js's own `appendSerialLog` (thin bus dispatcher), plus a
+// header note): this module reads/writes the shared `ft8State` object, plus a
 // handful of index.js-owned UI functions that auto-seq and the boundary
 // decoder need to drive after a decode advances the QSO —
 // `applyFt8DecodeToForm`/`selectFt8Message`/`setFt8TxEnabled` (TX
@@ -16,7 +15,7 @@ import { ft8FindGridField } from "../../grid.js";
 import { normalizeToken, percentile, escapeHtml } from "../../utils.js";
 import { bus } from "../../bus.js";
 import {
-  ft8State, appendSerialLog, applyFt8DecodeToForm, selectFt8Message,
+  ft8State, applyFt8DecodeToForm, selectFt8Message,
   setFt8TxEnabled, renderFt8TextDecodes, ft8Now,
 } from "./index.js";
 
@@ -318,7 +317,6 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
   // Boundary pass only — the early pass stays purely additive.
   if (!directedOnly && activeDxCall && ft8OwnStageRank() >= 2) {
     if (ordered.some((msg) => ft8DecodeIsDxWorkingOther(msg.text, activeDxCall, myCall))) {
-      appendSerialLog(`[AutoSeq] ${activeDxCall} is now working another station — halting calls to avoid QRM.`);
       setFt8TxEnabled(false, `FT8 auto-seq: ${activeDxCall} is working another station — Enable Tx off.`);
       return false;
     }
@@ -334,21 +332,18 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
       // They replied to our CQ with their call + grid → send our report
       // (reported at the SNR we actually copied them at).
       applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
-      appendSerialLog(`[AutoSeq] ${dxCall} replied to CQ → queuing report`);
       selectFt8Message("report");
       return true;
     }
     if (stage === "Report copied") {
       // They sent us a plain signal report → send R+report
       applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
-      appendSerialLog(`[AutoSeq] ${dxCall} sent report → queuing R+report`);
       selectFt8Message("r-report");
       return true;
     }
     if (stage === "R-report copied") {
       // They rogered our report → acknowledge with RR73 (WSJT-X initiator close).
       applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
-      appendSerialLog(`[AutoSeq] ${dxCall} sent R+report → queuing RR73`);
       selectFt8Message("rrr");
       return true;
     }
@@ -363,7 +358,6 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
       // still transmits (and auto-logs) via the slot scheduler; parity is left
       // intact so it fires in the correct slot, and its dispatch disarms Enable Tx.
       applyFt8DecodeToForm(msg.text, slotMs, msg.df, msg.dt, msg.db);
-      appendSerialLog(`[AutoSeq] ${dxCall} confirmed (${stage.replace(" copied", "")}) → queuing final 73 and closing`);
       selectFt8Message("73");
       ft8State.ft8AutoSeq = false;
       updateFt8AutoSeqUi();
@@ -372,7 +366,6 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
     if (stage === "73 copied") {
       // Same progress gate: ignore a 73 unless we're far enough into the QSO.
       if (ft8OwnStageRank() < 3) continue;
-      appendSerialLog(`[AutoSeq] QSO complete with ${dxCall} — turning off auto-seq`);
       ft8State.ft8AutoSeq = false;
       setFt8TxEnabled(false, "QSO complete (73 copied) — Enable Tx off.");
       ft8State.ft8TxParity = null;
@@ -392,19 +385,16 @@ export function advanceFt8AutoSeq(decoded, slotMs, { directedOnly = false } = {}
 
 export async function runFt8Decode(isAuto = false) {
   if (!ft8State.ft8Decoder) {
-    appendSerialLog("FT8 decoder is not loaded yet.");
     return;
   }
 
   if (!ft8State.ft8SampleRate || ft8State.ft8SampleBuffer.length < ft8State.ft8SampleRate * 15) {
-    appendSerialLog("Need a full 15-second FT8 audio frame before decoding.");
     return;
   }
 
   // A single decoder handles one frame at a time, so the early pass must not
   // overlap the boundary pass.
   if (ft8State.ft8DecodeInFlight) {
-    if (!isAuto) appendSerialLog("FT8 decoder busy — try again in a moment.");
     return;
   }
   ft8State.ft8DecodeInFlight = true;
@@ -444,15 +434,13 @@ export async function runFt8Decode(isAuto = false) {
     // reads the fuller decode history off the bridge instead.
     bus.dispatchEvent(new CustomEvent("ft8-decodes", { detail: ft8State.ft8DecodedMessages }));
     els.ft8DecoderStatus.textContent = decoded.length ? "Text Decoded" : "No Decodes";
-    appendSerialLog(`FT8 decoder ${isAuto ? "auto-" : ""}returned ${decoded.length} text decode${decoded.length === 1 ? "" : "s"}.`);
     // Skip auto-seq if the early pass already advanced this signal's slot.
     const signalSlot = slotMs - 15000;
     if (isAuto && ft8State.ft8LastAutoSeqSignalSlot !== signalSlot) {
       advanceFt8AutoSeq(decoded, slotMs);
     }
-  } catch (error) {
+  } catch {
     els.ft8DecoderStatus.textContent = "Decode Error";
-    appendSerialLog(`FT8 decode failed: ${error.message}`);
   } finally {
     ft8State.ft8DecodeInFlight = false;
   }
@@ -499,10 +487,9 @@ export async function runFt8EarlyDecode() {
     const advanced = advanceFt8AutoSeq(decoded, signalSlot + 15000, { directedOnly: true });
     if (advanced) {
       ft8State.ft8LastAutoSeqSignalSlot = signalSlot;
-      appendSerialLog("[AutoSeq] Early decode advanced the QSO before the slot boundary.");
     }
-  } catch (error) {
-    appendSerialLog(`FT8 early decode skipped: ${error.message}`);
+  } catch {
+    // An early decode is best-effort; the boundary pass will run the full one.
   } finally {
     ft8State.ft8DecodeInFlight = false;
   }

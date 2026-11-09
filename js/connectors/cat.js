@@ -2,7 +2,7 @@
 // to a locally-run rigctld), the rig catalogue, the protocol codecs, and the
 // polling loop. DOM-free: every UI reaction is an event on this EventTarget.
 //
-// Events: "status", "frequency", "mode", "ptt", "disconnect", "serial-log".
+// Events: "status", "frequency", "mode", "ptt", "disconnect".
 // "frequency" and "mode" fire only on staged-tune actions; the live polling
 // parsers dispatch "status", so anything that must track the VFO continuously
 // listens for that.
@@ -655,7 +655,7 @@ let radioPollInFlight = false;
 let pollGuard = null;
 
 function log(message) {
-  cat.dispatchEvent(new CustomEvent("serial-log", { detail: message }));
+  console.debug(`[CAT] ${message}`);
 }
 
 function loadOverridesFor(profileId) {

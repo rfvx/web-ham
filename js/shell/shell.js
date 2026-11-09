@@ -35,7 +35,6 @@ import { normalizeThemePreference, formatSidebarVfo, parseFrequencyText } from "
 import { KEYS } from "../connectors/settings.js";
 import { getSelectedModeLabel } from "../connectors/cat.js";
 import { bus } from "../bus.js";
-import { appendSerialLog } from "../serial-log.js";
 import { mountNotice } from "./notice.js";
 import { mountOnboarding, openGuide } from "./onboarding.js";
 
@@ -926,9 +925,8 @@ export function mountShell(apps, ctx) {
 
     try {
       await navigator.serviceWorker.register("./sw.js");
-      appendSerialLog("Offline support enabled.");
-    } catch (error) {
-      appendSerialLog(`Offline support unavailable: ${error.message}`);
+    } catch {
+      // Offline support is optional; the app still works without it.
     }
   }
 

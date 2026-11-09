@@ -2,7 +2,7 @@
 // Easycomm. Mirrors the cat connector's shape: the live handles stay
 // module-local and every UI reaction is an event.
 //
-// Events: "status" (detail: "connected" | "disconnected"), "serial-log".
+// Events: "status" (detail: "connected" | "disconnected").
 //
 // WebHam only writes to the rotator today. The incoming stream is drained and
 // discarded rather than left unread — see drainIncoming().
@@ -13,7 +13,7 @@ let writer = null;
 let reader = null;
 
 function log(message) {
-  rotator.dispatchEvent(new CustomEvent("serial-log", { detail: message }));
+  console.debug(`[Rotator] ${message}`);
 }
 
 async function connect() {

@@ -94,7 +94,7 @@ layer_rule() {
   if [ -z "$hits" ]; then ok "$label"; else fail "$label"; echo "$hits" | sed 's/^/      /'; fi
 }
 layer_rule "no connector imports a mini-app" "^import .*from ['\"].*apps/" js/connectors/
-layer_rule "no shared module imports a mini-app" "^import .*from ['\"].*apps/" js/utils.js js/grid.js js/dxcluster.js js/psk.js js/bus.js js/vendor.js js/serial-log.js
+layer_rule "no shared module imports a mini-app" "^import .*from ['\"].*apps/" js/utils.js js/grid.js js/dxcluster.js js/psk.js js/bus.js js/vendor.js
 layer_rule "no mini-app imports another mini-app" "^import .*from ['\"]\.\./[a-z-]+/index\.js" js/apps/
 layer_rule "the shell imports no mini-app" "^import .*from ['\"].*apps/" js/shell/
 # Every app must export the contract main.js relies on.

@@ -413,11 +413,6 @@
               <div class="empty-state" id="serial-help">
                 Radio control uses Web Serial, so it needs a desktop Chrome, Edge, or Firefox 151 or later. If the chooser is empty, the COM port may already be open in another app, or the device may only expose TCP instead of a serial port.
               </div>
-
-              <label>
-                Serial Console
-                <textarea id="serial-log" rows="12" readonly></textarea>
-              </label>
             </div>
           </section>
 
@@ -1697,13 +1692,6 @@
                       <span class="settings-check-row-text">
                         <span class="settings-check-row-title">Reconnect to the last radio on load</span>
                         <span class="settings-check-row-hint">Only works if the browser still holds serial permission.</span>
-                      </span>
-                    </label>
-                    <label class="settings-check-row">
-                      <input type="checkbox" id="settings-show-serial" />
-                      <span class="settings-check-row-text">
-                        <span class="settings-check-row-title">Show the serial console on the dashboard</span>
-                        <span class="settings-check-row-hint">Raw CAT traffic, useful when debugging a profile.</span>
                       </span>
                     </label>
                   </section>

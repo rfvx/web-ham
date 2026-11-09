@@ -26,7 +26,6 @@ import {
 } from "../../grid.js";
 import { inferBandFromFrequency, escapeHtml } from "../../utils.js";
 import { leafletReady } from "../../vendor.js";
-import { appendSerialLog } from "../../serial-log.js";
 
 export default {
   id: "map",
@@ -42,8 +41,8 @@ export default {
       mapSpotSourceGroup: panelEl.querySelector("#map-spot-source-group"),
       mapSpotSource: panelEl.querySelector("#map-spot-source"),
       resetMapBtn: panelEl.querySelector("#reset-map-btn"),
-      // Outside #tab-map — same dual-query pattern js/apps/settings/index.js
-      // (#ft8-my-call/etc) and js/apps/spots/index.js (#serial-log) use.
+      // Outside #tab-map — js/apps/settings/index.js uses the same dual-query
+      // pattern for #ft8-my-call.
       ft8MyCall: document.querySelector("#ft8-my-call"),
     };
 
@@ -523,9 +522,8 @@ export default {
     });
 
     // Own "pota"/"dx" listeners for this app's rendering — js/apps/radio/index.js
-    // (status text/summary labels/band chart) and js/apps/spots/index.js
-    // (serial-log) each register their own separate listeners for their own
-    // rendering.
+    // (status text/summary labels/band chart) and js/apps/spots/index.js each
+    // register their own separate listeners for their own rendering.
     spots.addEventListener("pota", () => renderMap());
     spots.addEventListener("dx", () => renderMap());
     spots.addEventListener("psk", () => {

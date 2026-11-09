@@ -77,7 +77,6 @@ export default {
       settingsLookupChip: document.querySelector("#settings-lookup-chip"),
       settingsStationCall: document.querySelector("#settings-station-call"),
       settingsAutoConnect: document.querySelector("#settings-auto-connect"),
-      settingsShowSerial: document.querySelector("#settings-show-serial"),
       settingsPotaNotes: document.querySelector("#settings-pota-notes"),
       settingsPerAppAudio: document.querySelector("#settings-per-app-audio"),
       settingsAudioRoutingNote: document.querySelector("#settings-audio-routing-note-text"),
@@ -191,7 +190,6 @@ export default {
       const p12Meta = getLotwP12Meta();
       if (els.lotwP12Name) els.lotwP12Name.textContent = p12Meta ? p12Meta.name : "No certificate attached";
       if (els.settingsAutoConnect) els.settingsAutoConnect.checked = s.autoConnect !== false;
-      if (els.settingsShowSerial) els.settingsShowSerial.checked = !!s.showSerial;
       if (els.settingsPotaNotes) els.settingsPotaNotes.checked = s.potaNotes !== false;
       setSelectedTheme(s.theme);
       if (els.settingsPerAppAudio) {
@@ -219,7 +217,6 @@ export default {
         stationCall: els.settingsStationCall.value.trim().toUpperCase(),
         lotwUser: els.lotwSettingsUser?.value.trim() || "",
         autoConnect: !!els.settingsAutoConnect?.checked,
-        showSerial: !!els.settingsShowSerial?.checked,
         potaNotes: !!els.settingsPotaNotes?.checked,
         theme: selectedTheme
       };
@@ -405,7 +402,7 @@ export default {
         markDirty();
         bus.dispatchEvent(new CustomEvent("ft8-preview-refresh"));
       }));
-    [els.settingsAutoConnect, els.settingsShowSerial, els.settingsPotaNotes, els.settingsPerAppAudio]
+    [els.settingsAutoConnect, els.settingsPotaNotes, els.settingsPerAppAudio]
       .forEach((element) => element?.addEventListener("change", markDirty));
 
     // Boot-order note: this call moved from the monolith's early synchronous
