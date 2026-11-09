@@ -1,4 +1,4 @@
-const CACHE_NAME = "web-ham-logger-v45";
+const CACHE_NAME = "web-ham-logger-v62";
 const APP_SHELL_ASSETS = [
   "/",
   "/index.html",

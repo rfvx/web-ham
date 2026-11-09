@@ -30,8 +30,20 @@ assert.equal(spot.mode, "", "no mode token in comments -> empty");
 assert.equal(spot.locationDesc, "Bulgaria");
 assert.equal(spot.source, "DX Summit");
 assert.equal(spot.latitude, 42.83);
-assert.equal(spot.longitude, -25.08);
+// The feed's longitude is west-positive; Bulgaria is 25.08E on a map.
+assert.equal(spot.longitude, 25.08);
 assert.equal(spot.spotTime.toISOString(), "2026-10-31T15:19:16.000Z");
+
+const usSpot = normalizeDxClusterSpot({
+  id: 68735086,
+  dx_country: "United States",
+  dx_latitude: 35.87,
+  dx_longitude: 86.42,
+  frequency: 14310,
+  time: "2026-11-03T20:38:27",
+  dx_call: "KO4FX",
+});
+assert.equal(usSpot.longitude, -86.42, "US west longitude must plot in the United States");
 
 assert.equal(inferDxMode("FT8 -18dB from CN89 2610Hz"), "FT8");
 assert.equal(inferDxMode("USB EL88rl -> FM29hn"), "USB");

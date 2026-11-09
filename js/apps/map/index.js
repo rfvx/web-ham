@@ -1,5 +1,5 @@
-// Map mini-app — the QSO/POTA-spot map, the PSKReporter "who heard me" layer,
-// and the FT8 GridTracker-style live-decode view.
+// Map mini-app — the QSO/POTA/DX-spot map, the PSKReporter "who heard me"
+// layer, and the FT8 GridTracker-style live-decode view.
 //
 // Constraints worth knowing before changing anything here:
 //
@@ -39,8 +39,8 @@ export default {
       mapModeControl: panelEl.querySelector("#map-mode"),
       mapDecodeStyleControl: panelEl.querySelector("#map-decode-style"),
       mapLegend: panelEl.querySelector("#map-legend"),
-      mapPotaToggle: panelEl.querySelector("#map-pota-toggle"),
-      mapPotaSpots: panelEl.querySelector("#map-pota-spots"),
+      mapSpotSourceGroup: panelEl.querySelector("#map-spot-source-group"),
+      mapSpotSource: panelEl.querySelector("#map-spot-source"),
       resetMapBtn: panelEl.querySelector("#reset-map-btn"),
       // Outside #tab-map — same dual-query pattern js/apps/settings/index.js
       // (#ft8-my-call/etc) and js/apps/spots/index.js (#serial-log) use.
@@ -56,9 +56,7 @@ export default {
     let mapHasAutoFit = false;
     let mapMode = localStorage.getItem("webham.mapMode") || "auto";
     let mapDecodeStyle = localStorage.getItem("webham.mapDecodeStyle") || "pins";
-    let showPotaSpots = localStorage.getItem("webham.mapPotaSpots") !== "false";
-
-    if (els.mapPotaSpots) els.mapPotaSpots.checked = showPotaSpots;
+    let mapSpotSource = normalizeMapSpotSource(localStorage.getItem("webham.mapSpotSource"));
 
     function isFt8SessionRunning() {
       return !!ctx.ft8?.sessionRunning;
@@ -69,11 +67,32 @@ export default {
       return mapMode;
     }
 
+    function normalizeMapSpotSource(value) {
+      return value === "pota" || value === "dx" ? value : "both";
+    }
+
+    function showsPotaSpots() {
+      return mapSpotSource !== "dx";
+    }
+
+    function showsDxSpots() {
+      return mapSpotSource !== "pota";
+    }
+
+    const SPOT_COLORS = {
+      pota: "#38c0ff",
+      dx: "#c15cff",
+    };
+
+    function qsoMapLegendItems() {
+      const items = [];
+      if (showsPotaSpots()) items.push({ color: SPOT_COLORS.pota, label: "POTA spot" });
+      if (showsDxSpots()) items.push({ color: SPOT_COLORS.dx, label: "DX spot", shape: "pin" });
+      items.push({ color: "#ffb347", label: "Logged QSO" });
+      return items;
+    }
+
     const MAP_LEGEND = {
-      pota: [
-        { color: "#38c0ff", label: "POTA spot" },
-        { color: "#ffb347", label: "Logged QSO" },
-      ],
       ft8Pins: [
         { color: "#3ddc84", label: "CQ" },
         { color: "#ffcf33", label: "New grid" },
@@ -95,11 +114,11 @@ export default {
       if (!els.mapLegend) return;
       const ft8 = effectiveMapMode() === "ft8";
       const items = !ft8
-        ? MAP_LEGEND.pota.filter((item) => showPotaSpots || item.label !== "POTA spot")
+        ? qsoMapLegendItems()
         : mapDecodeStyle === "grids" ? MAP_LEGEND.ft8Grids : MAP_LEGEND.ft8Pins;
       const gridStyle = mapDecodeStyle === "grids" ? "border-radius:2px;" : "";
       els.mapLegend.innerHTML = items
-        .map(({ color, label }) => `<span><i class="legend-dot" style="background:${color};${gridStyle}"></i> ${label}</span>`)
+        .map(({ color, label, shape }) => `<span><i class="legend-dot" style="background:${color};${shape === "pin" ? "" : gridStyle}"></i> ${label}</span>`)
         .join("");
     }
 
@@ -276,7 +295,7 @@ export default {
     // Single entry point the rest of the app calls instead of renderQsoMap directly.
     function renderMap() {
       const ft8 = effectiveMapMode() === "ft8";
-      if (els.mapPotaToggle) els.mapPotaToggle.hidden = ft8;
+      if (els.mapSpotSourceGroup) els.mapSpotSourceGroup.hidden = ft8;
       renderMapLegend();
       if (!mapInstance || !window.L) return;
       if (ft8) {
@@ -286,6 +305,38 @@ export default {
       }
     }
 
+    function renderSpotMarkers(sourceSpots, { color, useGrids, bounds }) {
+      sourceSpots
+        .filter((spot) => Number.isFinite(spot.latitude) && Number.isFinite(spot.longitude))
+        .slice(0, 100)
+        .forEach((spot) => {
+          const cell = useGrids && spot.grid ? gridSquareBounds(spot.grid) : null;
+          const marker = cell
+            ? window.L.rectangle([cell.sw, cell.ne], {
+              color: "#ffffff",
+              weight: 1,
+              fillColor: color,
+              fillOpacity: 0.35,
+            })
+            : window.L.circleMarker([spot.latitude, spot.longitude], {
+              radius: 7,
+              color: "#ffffff",
+              weight: 1,
+              fillColor: color,
+              fillOpacity: 0.92,
+            });
+          const label = spot.kind === "dx"
+            ? [spot.activator, spot.locationDesc, spot.frequencyText, spot.mode]
+            : [spot.activator, spot.reference, spot.frequencyText, spot.mode];
+          marker.bindTooltip(escapeHtml(label.filter(Boolean).join(" ")));
+          // Handled once by the spots app via its "tune-and-prefill-spot" listener.
+          marker.on("click", () => {
+            bus.dispatchEvent(new CustomEvent("tune-and-prefill-spot", { detail: spot }));
+          });
+          marker.addTo(mapSpotLayer);
+          bounds.push([spot.latitude, spot.longitude]);
+        });
+    }
 
     function renderQsoMap() {
       if (!mapInstance || !window.L) {
@@ -300,34 +351,19 @@ export default {
       const bounds = [];
       const useGrids = mapDecodeStyle === "grids";
 
-      if (showPotaSpots) {
-        spots.getFilteredPotaSpots()
-          .filter((spot) => Number.isFinite(spot.latitude) && Number.isFinite(spot.longitude))
-          .slice(0, 100)
-          .forEach((spot) => {
-            const cell = useGrids ? gridSquareBounds(spot.grid) : null;
-            const marker = cell
-              ? window.L.rectangle([cell.sw, cell.ne], {
-                color: "#ffffff",
-                weight: 1,
-                fillColor: "#38c0ff",
-                fillOpacity: 0.35
-              })
-              : window.L.circleMarker([spot.latitude, spot.longitude], {
-                radius: 7,
-                color: "#ffffff",
-                weight: 1,
-                fillColor: "#38c0ff",
-                fillOpacity: 0.92
-              });
-            marker.bindTooltip(`${escapeHtml(spot.activator)} ${escapeHtml(spot.reference)} ${escapeHtml(spot.frequencyText)} ${escapeHtml(spot.mode)}`);
-            // Handled once by the spots app via its "tune-and-prefill-spot" listener.
-            marker.on("click", () => {
-              bus.dispatchEvent(new CustomEvent("tune-and-prefill-spot", { detail: spot }));
-            });
-            marker.addTo(mapSpotLayer);
-            bounds.push([spot.latitude, spot.longitude]);
-          });
+      if (showsPotaSpots()) {
+        renderSpotMarkers(spots.getFilteredPotaSpots(), {
+          color: SPOT_COLORS.pota,
+          useGrids,
+          bounds,
+        });
+      }
+      if (showsDxSpots()) {
+        renderSpotMarkers(spots.getFilteredDxSpots(), {
+          color: SPOT_COLORS.dx,
+          useGrids,
+          bounds,
+        });
       }
 
       renderLoggedQsoMarkers(bounds);
@@ -469,18 +505,29 @@ export default {
       });
       renderMap();
     });
-    els.mapPotaSpots?.addEventListener("change", () => {
-      showPotaSpots = els.mapPotaSpots.checked;
-      localStorage.setItem("webham.mapPotaSpots", String(showPotaSpots));
-      if (showPotaSpots) mapHasAutoFit = false;
+    function updateSpotSourceButtons() {
+      els.mapSpotSource?.querySelectorAll("button[data-spot-source]").forEach((b) => {
+        const on = b.dataset.spotSource === mapSpotSource;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    els.mapSpotSource?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-spot-source]");
+      if (!btn) return;
+      mapSpotSource = normalizeMapSpotSource(btn.dataset.spotSource);
+      localStorage.setItem("webham.mapSpotSource", mapSpotSource);
+      updateSpotSourceButtons();
+      mapHasAutoFit = false;
       renderMap();
     });
 
-    // Own "pota" listener for this app's rendering — js/apps/radio/index.js
+    // Own "pota"/"dx" listeners for this app's rendering — js/apps/radio/index.js
     // (status text/summary labels/band chart) and js/apps/spots/index.js
-    // (serial-log) each register their own separate "pota" listeners for
-    // their own rendering.
+    // (serial-log) each register their own separate listeners for their own
+    // rendering.
     spots.addEventListener("pota", () => renderMap());
+    spots.addEventListener("dx", () => renderMap());
     spots.addEventListener("psk", () => {
       if (effectiveMapMode() === "ft8") renderPskLayer();
     });
@@ -517,6 +564,7 @@ export default {
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
       });
+      updateSpotSourceButtons();
     }
     void bootMap();
   }

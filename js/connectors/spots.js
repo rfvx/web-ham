@@ -8,8 +8,8 @@
 // Constraints worth knowing before changing anything here:
 //
 // - The spot filter text and the band/mode filters live here rather than in the
-//   spots mini-app, because the map app renders the same filtered POTA list and
-//   cannot import that app. The Clusters app reads both filtered feeds.
+//   spots mini-app, because the map app renders the same filtered POTA and DX
+//   lists and cannot import that app. The Clusters app reads both filtered feeds.
 //
 // - Reception reports expire here (PSK_TTL_MS), not in whatever draws them. The
 //   map used to do it, which meant the Map only shrank while someone was looking
@@ -54,8 +54,8 @@ function prunePskSpots(now = Date.now()) {
 
 // The spot-list search text and the band/mode filters live here rather than in
 // the spots mini-app, even though the controls are that app's UI: the map
-// renders the same filtered POTA list and cannot import an app. The spots app
-// calls the setters; both consumers read the filtered views.
+// renders the same filtered POTA and DX lists and cannot import an app. The
+// spots app calls the setters; both consumers read the filtered views.
 let spotFilter = "";
 
 // Band/mode filters for the Spots tab's band/mode selects (js/apps/spots/index.js).

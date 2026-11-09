@@ -256,6 +256,77 @@ p { margin-top: 0; }
   background: rgba(var(--wh-ink), .09);
 }
 
+/* Stacked under the "?" so the hide control sits on the banner's own action
+   rather than reading as another outbound link. */
+.wh-notice-guide-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ID-scoped so the global primary-button rule (the long button:not(...)
+   chain) cannot paint an accent highlight behind the text. */
+#wh-notice-hide {
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  min-height: 0;
+  box-shadow: none;
+}
+#wh-notice-hide:hover { color: var(--accent-mid); background: none; transform: none; }
+
+/* The collapsed banner: small yellow rectangle with underlined text,
+   absolutely placed at the top-right of the top strip so showing or hiding it
+   never shifts the strip's layout. Text matches the hide control exactly;
+   ID-scoped so the global primary-button rule cannot add an accent highlight
+   or border. */
+#wh-notice-show {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 3px;
+  background: var(--highlight-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 11;
+  box-shadow: none;
+}
+#wh-notice-show:hover { background: var(--highlight); transform: none; }
+#wh-notice-show[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  /* The mobile top strip wraps, so put the restore control back in flow at
+     the end of the strip instead of overlaying its content. */
+  #wh-notice-show {
+    position: static;
+  }
+}
+
 /* ---- First-run guide ---- */
 /* A transparent positioning layer, not the dimmer: the dimmer is .wh-guide-scrim
    underneath, so the clip-path hole punched over a spotlight target cannot clip
@@ -464,6 +535,7 @@ p { margin-top: 0; }
 
 /* ---- Top strip ---- */
 .wh-topstrip {
+  position: relative;
   flex-shrink: 0;
   height: 80px;
   display: flex;
@@ -2447,35 +2519,9 @@ button:not(.secondary):not(.wh-nav-btn):not(.wh-icon-btn):not(.wh-icon-tool):not
 .button-row button { min-width: 7.5rem; }
 .toolbar { justify-content: flex-start; flex-wrap: wrap; margin: .95rem 0 .85rem; }
 .toolbar input[type="search"] { min-width: 13rem; flex: 1; }
-.map-toolbar-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: .6rem;
-  padding: .36rem .72rem;
-  border: 1.5px solid var(--panel-border);
-  border-radius: 8px;
-  background: rgba(var(--wh-cream),.42);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  user-select: none;
-  transition: border-color .14s ease;
-}
-.map-toolbar-toggle[hidden] { display: none; }
-.map-toolbar-toggle:hover { border-color: color-mix(in srgb, var(--accent) 38%, transparent); }
-.map-toolbar-toggle input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  flex: none;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-.map-toolbar-toggle input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+.map-spot-source { display: inline-flex; align-items: center; gap: .5rem; }
+.map-spot-source[hidden] { display: none; }
+.map-spot-source-label { color: var(--muted); font-size: .78rem; font-weight: 700; white-space: nowrap; }
 
 .empty-state { padding: .82rem; margin-bottom: .58rem; border-radius: 8px; color: var(--muted); background: rgba(var(--wh-ink),.04); font-size: 13px; }
 
@@ -3069,14 +3115,21 @@ body.wh-per-app-audio [data-global-only]  { display: none !important; }
   border: none;
   padding: 0;
   margin: 0;
-  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 14px;
   height: 22px;
   flex-shrink: 0;
+  cursor: pointer;
 }
+.wh-audio-perm-dot[data-busy="true"] { cursor: progress; }
+.wh-audio-perm-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.wh-audio-perm-dot:hover::before { transform: scale(1.2); }
 .wh-audio-perm-dot::before {
   content: '';
   display: block;
@@ -3085,7 +3138,7 @@ body.wh-per-app-audio [data-global-only]  { display: none !important; }
   border-radius: 50%;
   background: var(--pencil-2);
   animation: audio-perm-pulse 1.6s ease-in-out infinite;
-  transition: background 0.2s;
+  transition: background 0.2s, transform 0.12s;
 }
 .wh-audio-perm-dot[data-state="granted"]::before {
   background: #4caf50;
@@ -3287,11 +3340,11 @@ body.wh-per-app-audio [data-global-only]  { display: none !important; }
 /* ID-scoped so these outrank the high-specificity primary-button rule
    (the long button:not(...) chain ~line 1899), which otherwise paints every segment
    with --accent and hides which one is active. ID beats any number of classes. */
-#map-mode button, #map-decode-style button, #spots-source-filter button { background: transparent; color: var(--text, inherit); border: 0; border-radius: 0; padding: 4px 10px; cursor: pointer; font: inherit; font-weight: 600; transform: none; }
-#map-mode button:hover, #map-decode-style button:hover, #spots-source-filter button:hover { background: var(--button-bg-hover, rgba(127,127,127,.18)); transform: none; }
-#map-mode button.active, #map-decode-style button.active, #spots-source-filter button.active { background: var(--accent); color: #fff; }
-#map-mode button.active:hover, #map-decode-style button.active:hover, #spots-source-filter button.active:hover { background: var(--accent-mid, var(--accent)); }
-#map-mode button:focus-visible, #map-decode-style button:focus-visible, #spots-source-filter button:focus-visible { outline: 2px solid var(--accent, #38c0ff); outline-offset: -2px; }
+#map-mode button, #map-decode-style button, #map-spot-source button, #spots-source-filter button { background: transparent; color: var(--text, inherit); border: 0; border-radius: 0; padding: 4px 10px; cursor: pointer; font: inherit; font-weight: 600; transform: none; }
+#map-mode button:hover, #map-decode-style button:hover, #map-spot-source button:hover, #spots-source-filter button:hover { background: var(--button-bg-hover, rgba(127,127,127,.18)); transform: none; }
+#map-mode button.active, #map-decode-style button.active, #map-spot-source button.active, #spots-source-filter button.active { background: var(--accent); color: #fff; }
+#map-mode button.active:hover, #map-decode-style button.active:hover, #map-spot-source button.active:hover, #spots-source-filter button.active:hover { background: var(--accent-mid, var(--accent)); }
+#map-mode button:focus-visible, #map-decode-style button:focus-visible, #map-spot-source button:focus-visible, #spots-source-filter button:focus-visible { outline: 2px solid var(--accent, #38c0ff); outline-offset: -2px; }
 
 .spot-popup { border-collapse: collapse; font-size: 12px; }
 .spot-popup caption { font-weight: 700; padding-bottom: 4px; }

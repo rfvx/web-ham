@@ -54,7 +54,10 @@ export function normalizeDxClusterSpot(rawSpot) {
   const frequencyHz = Math.round(frequencyKHz * 1000);
   const spotTime = parseDxSummitTime(rawSpot.time);
   const latitude = rawSpot.dx_latitude == null ? Number.NaN : Number(rawSpot.dx_latitude);
-  const longitude = rawSpot.dx_longitude == null ? Number.NaN : Number(rawSpot.dx_longitude);
+  // DX Summit encodes longitude west-positive: Bulgaria (25E) arrives as
+  // -25.08, and the US (86W) arrives as +86.42. Negate it so Leaflet's normal
+  // east-positive longitude puts every spot in the correct hemisphere.
+  const longitude = rawSpot.dx_longitude == null ? Number.NaN : -Number(rawSpot.dx_longitude);
   const hasPosition =
     Number.isFinite(latitude) &&
     Number.isFinite(longitude) &&

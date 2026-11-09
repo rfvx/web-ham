@@ -4,10 +4,9 @@
 //
 // Constraints worth knowing before changing anything here:
 //
-// - Three elements it owns live outside #tab-logger: #wh-add-entry and
-//   #qso-count in the shell top strip, and #row-template, a bare <template>
-//   near the end of <body>. Queried from `document`, like every other
-//   reach outside a panel.
+// - Two elements it owns live outside #tab-logger: #qso-count in the shell
+//   top strip, and #row-template, a bare <template> near the end of <body>.
+//   Queried from `document`, like every other reach outside a panel.
 //
 // - Bus events it LISTENS for: "prefill-log" (a spot click on the Spots or Map
 //   tab stages a QSO here), "radio-profile-changed", "dupe-banner-refresh".
@@ -71,15 +70,12 @@ export default {
       loggerModeFilter: panelEl.querySelector("#logger-mode-filter"),
       loggerLotwFilter: panelEl.querySelector("#logger-lotw-filter"),
       loggerFilterToggle: panelEl.querySelector("#logger-filter-toggle"),
-      // Cross-tab: shell header (outside #tab-logger) — see this file's
-      // header note.
-      whAddEntry: document.querySelector("#wh-add-entry"),
+      // Cross-panel: the logger header's own "+ New QSO" (in #tab-logger).
       whNewQso: panelEl.querySelector("#wh-new-qso"),
       whLogbookSubtitle: panelEl.querySelector("#wh-logbook-subtitle"),
       whMobileOpMeta: panelEl.querySelector("#wh-mobile-op-meta"),
       whLogbookTableFooter: panelEl.querySelector("#wh-logbook-table-footer"),
-      // Cross-tab: shell top strip (QSOs stat), outside #tab-logger —
-      // verified against index.html, same dual-query pattern as whAddEntry.
+      // Cross-tab: shell top strip (QSOs stat), outside #tab-logger.
       qsoCount: document.querySelector("#qso-count"),
       qsoForm: panelEl.querySelector("#qso-form"),
       logbookSelector: panelEl.querySelector("#logbook-selector"),
@@ -1692,7 +1688,6 @@ export default {
     safeBind(els.loggerBandFilter, "change", renderQsos);
     safeBind(els.loggerModeFilter, "change", renderQsos);
     safeBind(els.loggerLotwFilter, "change", renderQsos);
-    safeBind(els.whAddEntry, "click", focusLogbookEntry);
     safeBind(els.whNewQso, "click", focusLogbookEntry);
     safeBind(els.loggerFilterToggle, "click", () => {
       const row = document.querySelector(".wh-entry-section");

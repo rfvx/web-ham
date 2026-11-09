@@ -3,9 +3,11 @@
 //
 // Constraints worth knowing before changing anything here:
 //
-// - It owns #audio-perm-btn in the shell top strip, outside its own panel,
-//   because that dot reflects the Audio Monitor's microphone permission and
-//   nothing else reads it.
+// - It owns #audio-perm-dot in the shell top strip, outside its own panel.
+//   The dot is deliberately separate from the Audio Monitor: clicking it only
+//   primes microphone permission so enumerateDevices() returns device labels,
+//   then immediately stops the temporary capture stream. Its pulsing green
+//   "live" look is cosmetic; no audio is captured or routed by the dot.
 //
 // - It publishes ctx.audioMonitor.sync(cfg), which js/shell/shell.js calls from
 //   applyAudioDeviceConfig() when a global or per-app device changes. The shell
@@ -50,8 +52,8 @@ export default {
       audioMonitorRoutingStatus: document.querySelector("#audio-monitor-routing-status"),
       audioMonitorVolume: document.querySelector("#audio-monitor-volume"),
       audioMonitorVolumeLabel: document.querySelector("#audio-monitor-volume-label"),
-      // Sidebar quick-toggle dot — outside #tab-audio-macros, see header note.
-      audioPermBtn: document.querySelector("#audio-perm-btn"),
+      // Sidebar audio-perm status dot — outside #tab-audio-macros, see header note.
+      audioPermDot: document.querySelector("#audio-perm-dot"),
       // Shared debug log — outside #tab-audio-macros too (lives on the Radio
       // tab); js/apps/radio/index.js keeps its own #serial-log reference
       // (the DOM-write owner) for its own many callers, this app queries it
@@ -229,7 +231,6 @@ export default {
         if (els.audioMonitorStopBtn)    els.audioMonitorStopBtn.disabled       = false;
 
         appendSerialLog("Audio Monitor started.");
-        syncAudioPermDot();
         drawSpectrumFrame();
 
       } catch (err) {
@@ -286,7 +287,6 @@ export default {
       }
 
       appendSerialLog("Audio Monitor stopped.");
-      syncAudioPermDot();
     }
 
     // Cross-panel seam for js/shell/shell.js's applyAudioDeviceConfig(). Was
@@ -320,63 +320,78 @@ export default {
       }
     };
 
-    // Sidebar audio-perm quick-toggle dot — see header note.
-    function syncAudioPermDot() {
-      const btn = els.audioPermBtn;
-      if (!btn) return;
-      if (audioMonitorState.running) {
-        btn.dataset.state = "live";
-        btn.title = "Audio feed live — click to stop";
-      } else if (btn.dataset.state === "live") {
-        btn.dataset.state = "granted";
-        btn.title = "Audio ready — click to start feed";
+    // Sidebar audio-perm dot — see header note. It shares no state with the
+    // Audio Monitor. Clicking it opens a temporary mic stream just long enough
+    // for the browser to expose device labels, stops that stream, repopulates
+    // the device choosers, and then shows a cosmetic "live" pulse.
+    const AUDIO_PERM_LABELS = {
+      idle: "Enable audio devices",
+      ready: "Audio devices ready",
+      denied: "Audio permission denied — click to retry",
+    };
+
+    function setAudioPermState(dot, state) {
+      if (state === "live") {
+        dot.dataset.state = "live";
+        dot.setAttribute("aria-label", AUDIO_PERM_LABELS.ready);
+      } else if (state === "granted") {
+        dot.dataset.state = "granted";
+        dot.setAttribute("aria-label", AUDIO_PERM_LABELS.ready);
+      } else if (state === "denied") {
+        dot.dataset.state = "denied";
+        dot.setAttribute("aria-label", AUDIO_PERM_LABELS.denied);
+      } else {
+        delete dot.dataset.state;
+        dot.setAttribute("aria-label", AUDIO_PERM_LABELS.idle);
       }
     }
 
     async function initAudioPermDot() {
-      const btn = els.audioPermBtn;
-      if (!btn) return;
+      const dot = els.audioPermDot;
+      if (!dot) return;
 
-      function setState(s) {
-        if (s === "live") {
-          btn.dataset.state = "live";
-          btn.title = "Audio feed live — click to stop";
-        } else if (s === "granted") {
-          btn.dataset.state = "granted";
-          btn.title = "Audio ready — click to start feed";
-        } else if (s === "denied") {
-          btn.dataset.state = "denied";
-          btn.title = "Audio permission denied — click to retry";
-        } else {
-          delete btn.dataset.state;
-          btn.title = "Click to start audio feed";
-        }
-      }
+      // Whether the dot has been clicked successfully this session. Permission
+      // changes after that must not turn the cosmetic "live" pulse back into a
+      // static green dot.
+      let primed = false;
 
       if (navigator.permissions) {
         try {
           const status = await navigator.permissions.query({ name: "microphone" });
-          setState(status.state === "prompt" ? null : status.state);
+          setAudioPermState(dot, status.state === "prompt" ? null : status.state);
           status.onchange = () => {
-            if (!audioMonitorState.running) {
-              setState(status.state === "prompt" ? null : status.state);
+            if (status.state === "denied" || !primed) {
+              setAudioPermState(dot, status.state === "prompt" ? null : status.state);
             }
           };
         } catch { /* permissions API unsupported — leave unknown */ }
       }
 
-      btn.addEventListener("click", async () => {
-        if (audioMonitorState.running) {
-          await stopAudioMonitor();
-        } else {
-          delete btn.dataset.state;
-          await startAudioMonitor();
-          if (audioMonitorState.running) {
-            setState("live");
-            await audio.populateAllDevices();
-          } else {
-            setState("denied");
+      let busy = false;
+      dot.addEventListener("click", async () => {
+        // Serialize requests so a rapid double click cannot open two temporary
+        // capture streams at once.
+        if (busy) return;
+        busy = true;
+        dot.dataset.busy = "true";
+        try {
+          if (!navigator.mediaDevices?.getUserMedia) {
+            setAudioPermState(dot, "denied");
+            return;
           }
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach((track) => track.stop());
+          await audio.populateAllDevices();
+          primed = true;
+          // Cosmetic only: the tracks above are already stopped, and the Audio
+          // Monitor's own routing/state is untouched.
+          setAudioPermState(dot, "live");
+        } catch {
+          primed = false;
+          setAudioPermState(dot, "denied");
+        } finally {
+          delete dot.dataset.busy;
+          busy = false;
         }
       });
     }

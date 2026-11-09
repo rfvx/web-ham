@@ -47,8 +47,10 @@
     <div class="wh-app">
 
       <!-- ===================== EXPERIMENTAL NOTICE =====================
-           Shell chrome, outside every tab panel. Permanent — no dismiss
-           control — revealed by js/shell/notice.js. -->
+           Shell chrome, outside every tab panel. Revealed by
+           js/shell/notice.js, which also remembers whether the operator hid
+           it. #wh-notice-show is the small yellow restore control at the
+           top-right of the top strip that replaces it while hidden. -->
       <div class="wh-notice" id="wh-notice" role="note" hidden>
         <span class="wh-notice-tag">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -75,13 +77,16 @@
             </svg>
             Support
           </a>
-          <button class="wh-notice-guide-btn" id="wh-notice-guide" type="button" title="Open the guide" aria-label="Open the guide">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="9.25" />
-              <path d="M9.4 9.1a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9" stroke-linecap="round" />
-              <circle cx="12" cy="17.4" r="1.05" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
+          <span class="wh-notice-guide-stack">
+            <button class="wh-notice-guide-btn" id="wh-notice-guide" type="button" title="Open the guide" aria-label="Open the guide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.25" />
+                <path d="M9.4 9.1a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9" stroke-linecap="round" />
+                <circle cx="12" cy="17.4" r="1.05" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+            <button class="wh-notice-hide" id="wh-notice-hide" type="button" aria-controls="wh-notice" aria-expanded="true">Hide Banner</button>
+          </span>
         </span>
       </div>
 
@@ -158,7 +163,7 @@
 
         <!-- Global audio device strip (hidden in per-app mode) -->
         <div class="wh-topstrip-audio" id="wh-topstrip-audio" data-global-only>
-          <button id="audio-perm-btn" class="wh-audio-perm-dot" title="Click to enable audio devices" aria-label="Audio permission status"></button>
+          <button id="audio-perm-dot" class="wh-audio-perm-dot" type="button" aria-label="Enable audio devices"></button>
           <span class="wh-topstrip-audio-label">In</span>
           <select id="global-audio-input" class="wh-topstrip-audio-select" title="Radio audio input">
             <option value="">Default input</option>
@@ -189,7 +194,7 @@
 
         <!-- Theme toggle (three-state: light / dark / system) -->
         <button type="button" class="wh-theme-toggle" id="sidebar-theme-toggle" aria-label="Theme: system. Click to switch to light theme." title="Click to cycle theme">
-          <span class="wh-theme-toggle-track" aria-hidden="true">
+            <span class="wh-theme-toggle-track" aria-hidden="true">
             <span class="wh-theme-slot">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                 <circle cx="12" cy="12" r="4" />
@@ -223,7 +228,9 @@
           </span>
         </button>
 
-        <button type="button" class="wh-btn-gradient" id="wh-add-entry">+ New QSO</button>
+        <!-- Restores the hidden Experimental notice; absolutely placed at the
+             top-right so it never affects the top strip's layout. -->
+        <button class="wh-notice-show" id="wh-notice-show" type="button" aria-controls="wh-notice" aria-expanded="false" hidden>Show Banner</button>
       </header>
 
       <!-- ===================== PANE AREA ===================== -->
@@ -1105,17 +1112,21 @@
                 <button type="button" data-map-mode="pota" aria-pressed="false">POTA/QSO</button>
                 <button type="button" data-map-mode="ft8" aria-pressed="false">FT8</button>
               </div>
-              <label class="map-toolbar-toggle" id="map-pota-toggle">
-                <input id="map-pota-spots" type="checkbox" checked />
-                <span>Show POTA Spots</span>
-              </label>
+              <div class="map-spot-source" id="map-spot-source-group">
+                <span class="map-spot-source-label">Spots:</span>
+                <div class="seg-control" id="map-spot-source" role="group" aria-label="POTA/DX spots">
+                  <button type="button" data-spot-source="both" class="active" aria-pressed="true">Both</button>
+                  <button type="button" data-spot-source="pota" aria-pressed="false">POTA</button>
+                  <button type="button" data-spot-source="dx" aria-pressed="false">DX</button>
+                </div>
+              </div>
               <div class="seg-control" id="map-decode-style" role="group" aria-label="Map marker style">
                 <button type="button" data-decode-style="pins" class="active" aria-pressed="true">Pins</button>
                 <button type="button" data-decode-style="grids" aria-pressed="false">Grids</button>
               </div>
               <button id="reset-map-btn" class="secondary" type="button">Reset Map</button>
             </div>
-            <div id="qso-map" role="img" aria-label="QSO map and POTA spot map"></div>
+            <div id="qso-map" role="img" aria-label="QSO, POTA, and DX spot map"></div>
             <div class="spot-legend" id="map-legend">
               <span><i class="legend-dot spot"></i> POTA spot</span>
               <span><i class="legend-dot qso"></i> Logged QSO</span>
