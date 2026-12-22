@@ -99,12 +99,16 @@ async function createDecoder() {
 function normalizeDecodes(decoded) {
   return (decoded || []).filter(Boolean).map((message) => {
     const snr = Number(message.snr);
+    // ft8ts returns a fractional S/N (e.g. -7.438…). WSJT-X reports whole dB
+    // and every consumer here (decode rows, map spots, TX report formatting)
+    // expects that, so round once at the boundary instead of per call site.
+    const db = Number.isFinite(snr) ? Math.round(snr) : 0;
     return {
       text: message.msg,
       df: message.freq,
       dt: message.dt,
-      db: Number.isFinite(snr) ? snr : 0,
-      snr: Number.isFinite(snr) ? snr : null,
+      db,
+      snr: Number.isFinite(snr) ? db : null,
       sync: message.sync,
       ap: message.ap,
       snrMeasured: Number.isFinite(snr)

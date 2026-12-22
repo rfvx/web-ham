@@ -4098,6 +4098,11 @@ const SEARCH_FREQ_STEPS = 2 * SEARCH_FREQ_HALF + 1;
 const LLR_SCALE = 2.83;
 const MAX_HARD_ERRORS = 36;
 const MIN_SNR = -25;
+// WSJT-X decodes in stages (ft8_decode.f90, jt9.f90): first at nzhsym=41 on
+// the first 41*3456 samples (11.808 s) without AP passes, then on the residual
+// after subtracting those decodes. Early decodes keep the SNR measured on the
+// truncated buffer, as WSJT-X reports it.
+const EARLY_SAMPLES = 41 * 3456;
 const SUBTRACT_NFILT = 4000;
 const SUBTRACT_HALF = SUBTRACT_NFILT / 2;
 const SUBTRACT_BLOCK = 20;
@@ -4143,6 +4148,30 @@ function decode(samples, options = {}) {
     const workspace = createDecodeWorkspace();
     const collector = new DecodeCollector(history, slot);
     let sbase = new Float64Array(NH1 + 1);
+    // WSJT-X early stage at depth 3 (nzhsym=41): decode the truncated buffer
+    // without AP passes, then subtract the decoded signals from the full frame
+    // so the regular passes below decode the residual. This matches WSJT-X's
+    // reported SNR (including its early-stage SNR for these signals) and its
+    // sensitivity for signals found only in the final stage.
+    if (params.depth >= 3) {
+        const earlyDd = new Float64Array(NMAX);
+        earlyDd.set(dd.subarray(0, EARLY_SAMPLES));
+        const earlyDecodes = [];
+        for (let ipass = 1; ipass <= npass; ipass++) {
+            if (ipass === 3 && collector.decoded.length === 0)
+                break;
+            const pass = runPass(earlyDd, nfa, nfb, ipass, params, workspace, true);
+            for (const d of pass.decodes) {
+                const count = collector.decoded.length;
+                collector.add(toDecodedMessage(d));
+                if (collector.decoded.length !== count)
+                    earlyDecodes.push(d);
+            }
+        }
+        for (const d of earlyDecodes) {
+            subtractft8(dd, d.tones, d.freq, d.dtSubtract, workspace);
+        }
+    }
     for (let ipass = 1; ipass <= npass; ipass++) {
         if (ipass === 3 && collector.decoded.length === 0)
             break;
@@ -4220,7 +4249,7 @@ function toDecodedMessage(d) {
  * subtract each decoded signal from `dd`. Returns the decodes in order,
  * including repeated messages, and the spectrum baseline.
  */
-function runPass(dd, nfa, nfb, ipass, params, workspace) {
+function runPass(dd, nfa, nfb, ipass, params, workspace, earlyStage = false) {
     // Pass 1 uses amplitude bit metrics, later passes power metrics.
     const imetric = ipass === 1 ? 1 : 2;
     const { candidates, sbase } = sync8(dd, nfa, nfb, params.syncmin, params.maxCandidates);
@@ -4239,7 +4268,7 @@ function runPass(dd, nfa, nfb, ipass, params, workspace) {
         }
         const ibin = Math.max(1, Math.round(cand.freq / SYNC_DF));
         const xbase = 10.0 ** (0.1 * (sbase[ibin] - 40.0));
-        const result = ft8b(cand.freq, cand.dt, xbase, params.depth, imetric, params.contest, params.book, workspace);
+        const result = ft8b(cand.freq, cand.dt, xbase, params.depth, imetric, params.contest, params.book, workspace, earlyStage);
         if (!result)
             continue;
         subtractft8(dd, result.tones, result.freq, result.dtSubtract, workspace);
@@ -4623,7 +4652,7 @@ function polyfit(xs, ys, nterms) {
     return a;
 }
 // ── Per-candidate decoding (ft8b.f90) ───────────────────────────────────────
-function ft8b(f1In, xdtIn, xbase, ndepth, imetric, contest, book, workspace) {
+function ft8b(f1In, xdtIn, xbase, ndepth, imetric, contest, book, workspace, earlyStage = false) {
     const { s8 } = workspace;
     const { freq: f1, ibest, dtSubtract, nsync } = demodulate(f1In, xdtIn, workspace);
     const xdt = (ibest - 1) * DT2;
@@ -4635,10 +4664,12 @@ function ft8b(f1In, xdtIn, xbase, ndepth, imetric, contest, book, workspace) {
     buildBitMetrics(imetric, workspace);
     const { bmeta, bmetb, bmetc, bmetd, bmete, llr, apmask } = workspace;
     const maxosd = ndepth <= 1 ? -1 : 2;
-    // Passes 1-5: regular decoding with each bit metric. Passes 6-7 (depth 3):
-    // a priori decoding of "CQ ??? ???" (iaptype=1) with metrics a and c.
+    // Passes 1-5: regular decoding with each bit metric. Passes 6-7 (depth 3
+    // final stage): a priori decoding of "CQ ??? ???" (iaptype=1) with metrics
+    // a and c. WSJT-X uses only the regular 5 passes in the early stage
+    // (nzhsym < 50).
     const metrics = [bmeta, bmetb, bmetc, bmetd, bmete, bmeta, bmetc];
-    const npasses = ndepth >= 3 ? 7 : 5;
+    const npasses = ndepth >= 3 && !earlyStage ? 7 : 5;
     const mcq = contest ? CQ_AP_BITS[contest] : MCQ;
     for (let ipass = 1; ipass <= npasses; ipass++) {
         const metric = metrics[ipass - 1];
