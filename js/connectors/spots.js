@@ -19,7 +19,7 @@
 //   app assigned, so if that app had not mounted the wait was skipped and the
 //   library was then reported missing.
 import { formatFrequency, inferBandFromFrequency } from "../utils.js";
-import { normalizeDxClusterSpot } from "../dxcluster.js";
+import { normalizeDxClusterSpot, spotModeMatchesFilter } from "../dxcluster.js";
 import { pskTopicForCall, parsePskSpot } from "../psk.js";
 import { mqttReady } from "../vendor.js";
 
@@ -142,7 +142,7 @@ function matchesSpotFilters(spot) {
     return false;
   }
 
-  if (modeFilter && spot.mode.toUpperCase() !== modeFilter.toUpperCase()) {
+  if (modeFilter && !spotModeMatchesFilter(spot.mode, modeFilter)) {
     return false;
   }
 

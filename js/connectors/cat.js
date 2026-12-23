@@ -1338,6 +1338,15 @@ async function rigctldSend(command, expectKind, label) {
   }
 }
 
+// Modes a spot may carry that should tune the rig to its digital/data mode
+// rather than falling through to the label matcher. FT8/FT4 are the common
+// ones; the rest come from DX Summit comments and frequency inference.
+const DIGITAL_TUNE_MODES = new Set([
+  "FT8", "FT4", "JS8", "MSK144", "FSK441", "FST4", "Q65", "WSPR",
+  "JT65", "JT9", "PSK31", "PSK", "RTTY", "MFSK", "OLIVIA", "CONTESTIA",
+  "VARAC", "VARA", "PKT", "DIGI", "DATA",
+]);
+
 function findProfileModeValue(modeName) {
   const normalizedMode = String(modeName || "").toUpperCase();
   if (!normalizedMode) {
@@ -1350,8 +1359,8 @@ function findProfileModeValue(modeName) {
     return directMatch.value;
   }
 
-  if (normalizedMode === "FT8" || normalizedMode === "FT4") {
-    const digitalMatch = profile.modes.find((mode) => /DIG|PKT|FSK|FT8/i.test(mode.label));
+  if (DIGITAL_TUNE_MODES.has(normalizedMode)) {
+    const digitalMatch = profile.modes.find((mode) => /DIG|PKT|FSK|FT8|RTTY/i.test(mode.label));
     return digitalMatch ? digitalMatch.value : "";
   }
 
