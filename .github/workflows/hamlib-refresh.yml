@@ -76,7 +76,17 @@ jobs:
           for t in test/*.mjs; do node "$t"; done
           node tools/sync-hamlib.mjs --check
 
+      - name: Check for changes
+        id: changes
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Open a PR if anything changed
+        if: steps.changes.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
           branch: automation/hamlib-refresh

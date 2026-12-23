@@ -1,7 +1,7 @@
 // GENERATED FILE — do not hand-edit.
 //
 // Produced by tools/sync-hamlib.mjs --build from:
-//   tools/hamlib-sources.json  (Hamlib 4.6.2 rig_caps, verbatim)
+//   tools/hamlib-sources.json  (Hamlib 4.7.2 rig_caps, verbatim)
 //   tools/hamlib-map.json      (hand-decided backend -> WebHam family mapping)
 //
 // Rig ids are Hamlib model numbers (MAX_MODELS_PER_BACKEND * backend + index) —
@@ -18,7 +18,7 @@
 // To change a rig: edit tools/hamlib-map.json and re-run --build. To take new
 // upstream data: run --refresh --latest, then --build.
 
-export const HAMLIB_TAG = "4.6.2";
+export const HAMLIB_TAG = "4.7.2";
 
 // old profileId -> new profileId, for the one-time localStorage migration in
 // cat.js. Ids absent here never changed. See the migration note in
@@ -84,7 +84,7 @@ export const GENERATED_RIG_SPECS = {
   "1001": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-847", "serial": {"baudRate":57600} },
   "1002": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-1000" },
   "1003": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-1000D" },
-  "1004": { "family": "yaesu-ascii-classic", "name": "Yaesu MARK-V FT-1000MP" },
+  "1004": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-1000MP MARK-V" },
   "1005": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-747GX" },
   "1006": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-757GX" },
   "1007": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-757GXII" },
@@ -99,7 +99,7 @@ export const GENERATED_RIG_SPECS = {
   "1022": { "family": "yaesu-5byte", "name": "Yaesu FT-857" },
   "1023": { "family": "yaesu-5byte", "name": "Yaesu FT-897" },
   "1024": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-1000MP" },
-  "1025": { "family": "yaesu-ascii-classic", "name": "Yaesu MARK-V Field FT-1000MP" },
+  "1025": { "family": "yaesu-ascii-classic", "name": "Yaesu FT-1000MP MARK-V Field" },
   "1027": { "family": "yaesu-ascii-modern", "name": "Yaesu FT-450" },
   "1028": { "family": "yaesu-ascii-modern", "name": "Yaesu FT-950" },
   "1029": { "family": "yaesu-ascii-modern", "name": "Yaesu FT-2000" },

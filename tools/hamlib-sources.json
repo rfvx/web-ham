@@ -1,6 +1,6 @@
 {
-  "hamlibTag": "4.6.2",
-  "source": "https://github.com/Hamlib/Hamlib/tree/4.6.2",
+  "hamlibTag": "4.7.2",
+  "source": "https://github.com/Hamlib/Hamlib/tree/4.7.2",
   "generatedBy": "tools/sync-hamlib.mjs --refresh",
   "backends": [
     "yaesu",
@@ -8,12 +8,79 @@
     "icom",
     "flexradio"
   ],
-  "rigCount": 196,
+  "rigCount": 198,
   "parseGaps": [
     {
-      "file": "kenwood/flex6xxx.c",
-      "symbol": "thetis_caps",
-      "reason": "no model_name"
+      "file": "yaesu/ftx1.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1.c"
+    },
+    {
+      "file": "yaesu/ftx1_audio.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_audio.c"
+    },
+    {
+      "file": "yaesu/ftx1_clarifier.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_clarifier.c"
+    },
+    {
+      "file": "yaesu/ftx1_ctcss.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_ctcss.c"
+    },
+    {
+      "file": "yaesu/ftx1_cw.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_cw.c"
+    },
+    {
+      "file": "yaesu/ftx1_ext.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_ext.c"
+    },
+    {
+      "file": "yaesu/ftx1_filter.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_filter.c"
+    },
+    {
+      "file": "yaesu/ftx1_freq.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_freq.c"
+    },
+    {
+      "file": "yaesu/ftx1_func.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_func.c"
+    },
+    {
+      "file": "yaesu/ftx1_info.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_info.c"
+    },
+    {
+      "file": "yaesu/ftx1_mem.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_mem.c"
+    },
+    {
+      "file": "yaesu/ftx1_menu.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_menu.c"
+    },
+    {
+      "file": "yaesu/ftx1_mode.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_mode.c"
+    },
+    {
+      "file": "yaesu/ftx1_noise.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_noise.c"
+    },
+    {
+      "file": "yaesu/ftx1_preamp.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_preamp.c"
+    },
+    {
+      "file": "yaesu/ftx1_scan.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_scan.c"
+    },
+    {
+      "file": "yaesu/ftx1_tx.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_tx.c"
+    },
+    {
+      "file": "yaesu/ftx1_vfo.c",
+      "reason": "fetch failed: 404 Not Found for https://raw.githubusercontent.com/Hamlib/Hamlib/4.7.2/rigs/yaesu/ftx1_vfo.c"
     },
     {
       "file": "icom/ic785x.c",
@@ -1042,7 +1109,7 @@
     },
     {
       "modelToken": "RIG_MODEL_FT1000MPMKV",
-      "modelName": "MARK-V FT-1000MP",
+      "modelName": "FT-1000MP MARK-V",
       "mfgName": "Yaesu",
       "file": "yaesu/ft1000mp.c",
       "symbol": "ft1000mpmkv_caps",
@@ -1422,7 +1489,7 @@
     },
     {
       "modelToken": "RIG_MODEL_FT1000MPMKVFLD",
-      "modelName": "MARK-V Field FT-1000MP",
+      "modelName": "FT-1000MP MARK-V Field",
       "mfgName": "Yaesu",
       "file": "yaesu/ft1000mp.c",
       "symbol": "ft1000mpmkvfld_caps",
@@ -1878,46 +1945,6 @@
         "flowControl": "none"
       },
       "id": "1049",
-      "backend": "yaesu"
-    },
-    {
-      "modelToken": "RIG_MODEL_Q900",
-      "modelName": "Q900",
-      "mfgName": "Guohe",
-      "file": "yaesu/ft817.c",
-      "symbol": "q900_caps",
-      "privSymbol": null,
-      "portType": "RIG_PORT_SERIAL",
-      "rigType": "RIG_TYPE_TRANSCEIVER",
-      "serial": {
-        "rateMin": 4800,
-        "rateMax": 38400,
-        "dataBits": 8,
-        "stopBits": 2,
-        "parity": "none",
-        "flowControl": "none"
-      },
-      "id": "1051",
-      "backend": "yaesu"
-    },
-    {
-      "modelToken": "RIG_MODEL_PMR171",
-      "modelName": "PMR-171",
-      "mfgName": "Guohe",
-      "file": "yaesu/pmr171.c",
-      "symbol": "pmr171_caps",
-      "privSymbol": null,
-      "portType": "RIG_PORT_SERIAL",
-      "rigType": "RIG_TYPE_TRANSCEIVER",
-      "serial": {
-        "rateMin": 4800,
-        "rateMax": 38400,
-        "dataBits": 8,
-        "stopBits": 2,
-        "parity": "none",
-        "flowControl": "none"
-      },
-      "id": "1052",
       "backend": "yaesu"
     },
     {
@@ -2961,6 +2988,26 @@
       "backend": "kenwood"
     },
     {
+      "modelToken": "RIG_MODEL_THETIS",
+      "modelName": "Thetis",
+      "mfgName": "TAPR",
+      "file": "kenwood/flex6xxx.c",
+      "symbol": "thetis_caps",
+      "privSymbol": "powersdr_priv_caps",
+      "portType": "RIG_PORT_SERIAL",
+      "rigType": "RIG_TYPE_TRANSCEIVER",
+      "serial": {
+        "rateMin": 300,
+        "rateMax": 115200,
+        "dataBits": 8,
+        "stopBits": 1,
+        "parity": "none",
+        "flowControl": "none"
+      },
+      "id": "2054",
+      "backend": "kenwood"
+    },
+    {
       "modelToken": "RIG_MODEL_TRUSDX",
       "modelName": "(tr)uSDX",
       "mfgName": "DL2MAN",
@@ -3011,13 +3058,33 @@
       "rigType": "RIG_TYPE_TRANSCEIVER",
       "serial": {
         "rateMin": 9600,
-        "rateMax": 256000,
+        "rateMax": 230400,
         "dataBits": 8,
         "stopBits": 1,
         "parity": "none",
         "flowControl": "none"
       },
       "id": "2057",
+      "backend": "kenwood"
+    },
+    {
+      "modelToken": "RIG_MODEL_HAMGEEK_USDX",
+      "modelName": "uSDX",
+      "mfgName": "Hamgeek",
+      "file": "kenwood/hamgeek.c",
+      "symbol": "hamgeek_usdx_caps",
+      "privSymbol": "hamgeek_usdx_priv_caps",
+      "portType": "RIG_PORT_SERIAL",
+      "rigType": "RIG_TYPE_TRANSCEIVER",
+      "serial": {
+        "rateMin": 9600,
+        "rateMax": 115200,
+        "dataBits": 8,
+        "stopBits": 1,
+        "parity": "none",
+        "flowControl": "none"
+      },
+      "id": "2058",
       "backend": "kenwood"
     },
     {
@@ -3886,7 +3953,7 @@
     },
     {
       "modelToken": "RIG_MODEL_ICR8500",
-      "modelName": "ICR-8500",
+      "modelName": "IC-R8500",
       "mfgName": "Icom",
       "file": "icom/icr8500.c",
       "symbol": "icr8500_caps",
@@ -4755,7 +4822,7 @@
       "rigType": "RIG_TYPE_TRANSCEIVER",
       "serial": {
         "rateMin": 300,
-        "rateMax": 19200,
+        "rateMax": 38400,
         "dataBits": 8,
         "stopBits": 1,
         "parity": "none",
@@ -4889,6 +4956,50 @@
       "backend": "icom",
       "icom": {
         "civAddr": 178,
+        "mode731": false
+      }
+    },
+    {
+      "modelToken": "RIG_MODEL_ID52PLUS",
+      "modelName": "ID-52A/E PLUS",
+      "mfgName": "Icom",
+      "file": "icom/id52plus.c",
+      "symbol": "id52plus_caps",
+      "privSymbol": "id52plus_priv_caps",
+      "portType": "RIG_PORT_SERIAL",
+      "rigType": "RIG_TYPE_HANDHELD",
+      "serial": {
+        "rateMin": 4800,
+        "rateMax": 19200,
+        "dataBits": 8,
+        "stopBits": 1,
+        "parity": "none",
+        "flowControl": "none"
+      },
+      "id": "3093",
+      "backend": "icom"
+    },
+    {
+      "modelToken": "RIG_MODEL_IC7300MK2",
+      "modelName": "IC-7300MK2",
+      "mfgName": "Icom",
+      "file": "icom/ic7300.c",
+      "symbol": "ic7300mk2_caps",
+      "privSymbol": "IC7300MK2_priv_caps",
+      "portType": "RIG_PORT_SERIAL",
+      "rigType": "RIG_TYPE_TRANSCEIVER",
+      "serial": {
+        "rateMin": 4800,
+        "rateMax": 115200,
+        "dataBits": 8,
+        "stopBits": 1,
+        "parity": "none",
+        "flowControl": "none"
+      },
+      "id": "3094",
+      "backend": "icom",
+      "icom": {
+        "civAddr": 182,
         "mode731": false
       }
     },
